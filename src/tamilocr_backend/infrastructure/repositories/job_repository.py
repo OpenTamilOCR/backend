@@ -13,9 +13,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLJobRepository(SQLBaseRepository[JobEntity, JobModel], JobRepository):
+    model_class = JobModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = JobModel
 
     async def get_by_celery_task_id(self, celery_task_id: str) -> JobEntity | None:
         result = await self.session.execute(select(JobModel).where(JobModel.celery_task_id == celery_task_id))

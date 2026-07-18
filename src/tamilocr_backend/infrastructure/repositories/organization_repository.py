@@ -24,9 +24,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLOrganizationRepository(SQLBaseRepository[OrganizationEntity, OrganizationModel], OrganizationRepository):
+    model_class = OrganizationModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = OrganizationModel
 
     async def get_by_slug(self, slug: str) -> OrganizationEntity | None:
         result = await self.session.execute(select(OrganizationModel).where(OrganizationModel.slug == slug))
@@ -64,9 +65,10 @@ class SQLOrganizationRepository(SQLBaseRepository[OrganizationEntity, Organizati
 
 
 class SQLTeamRepository(SQLBaseRepository[TeamEntity, TeamModel], TeamRepository):
+    model_class = TeamModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = TeamModel
 
     async def list_by_organization(self, organization_id: str) -> list[TeamEntity]:
         result = await self.session.execute(
@@ -87,9 +89,10 @@ class SQLTeamRepository(SQLBaseRepository[TeamEntity, TeamModel], TeamRepository
 
 
 class SQLMembershipRepository(SQLBaseRepository[MembershipEntity, MembershipModel], MembershipRepository):
+    model_class = MembershipModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = MembershipModel
 
     async def get_by_user_and_org(self, user_id: str, organization_id: str) -> MembershipEntity | None:
         result = await self.session.execute(

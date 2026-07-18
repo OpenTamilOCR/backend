@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -24,9 +25,11 @@ def setup_error_handlers(app: FastAPI) -> None:
             path=str(request.url.path),
             method=request.method,
         )
+        request_id = request.headers.get('X-Request-ID', '')
+        timestamp = datetime.now(UTC).isoformat()
         return JSONResponse(
             status_code=exc.status_code,
-            content=_error_response(exc),
+            content=_error_response(exc, request_id, timestamp),
         )
 
     @app.exception_handler(Exception)
@@ -47,13 +50,13 @@ def setup_error_handlers(app: FastAPI) -> None:
                 ],
                 'meta': {
                     'request_id': request.headers.get('X-Request-ID', ''),
-                    'timestamp': str(request.url),
+                    'timestamp': datetime.now(UTC).isoformat(),
                 },
             },
         )
 
 
-def _error_response(exc: AppError) -> dict[str, Any]:
+def _error_response(exc: AppError, request_id: str = '', timestamp: str = '') -> dict[str, Any]:
     error: dict[str, Any] = {
         'code': exc.code,
         'message': exc.message,
@@ -65,7 +68,7 @@ def _error_response(exc: AppError) -> dict[str, Any]:
     return {
         'errors': [error],
         'meta': {
-            'request_id': '',
-            'timestamp': '',
+            'request_id': request_id,
+            'timestamp': timestamp,
         },
     }

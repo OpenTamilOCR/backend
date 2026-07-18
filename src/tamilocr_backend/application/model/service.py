@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 from tamilocr_backend.application.model.schemas import (
     ModelCreateRequest,
@@ -23,6 +22,7 @@ from tamilocr_backend.domain.repositories.model_repository import (
 )
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -44,7 +44,7 @@ class ModelService:
 
         now = datetime.now(UTC)
         model = ModelEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             name=request.name,
             slug=slug,
             description=request.description,

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tamilocr_backend.infrastructure.database.base import Base, TimestampMixin
@@ -20,7 +20,7 @@ class ContentDocumentModel(Base, TimestampMixin):
     body: Mapped[str] = mapped_column(Text, default='')
     body_format: Mapped[str] = mapped_column(String(32), default='')
     excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
-    author_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    author_id: Mapped[str | None] = mapped_column(String(64), ForeignKey('users.id'), nullable=True)
     category: Mapped[str | None] = mapped_column(String(128), nullable=True)
     tags: Mapped[list] = mapped_column(JSON, default=list)
     is_featured: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -35,7 +35,7 @@ class ContentVersionModel(Base, TimestampMixin):
     __tablename__ = 'content_versions'
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    document_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    document_id: Mapped[str] = mapped_column(String(64), ForeignKey('content_documents.id'), nullable=False, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     title: Mapped[str] = mapped_column(String(512), nullable=False)
     body: Mapped[str] = mapped_column(Text, default='')
@@ -50,5 +50,5 @@ class ContentCategoryModel(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(256), nullable=False)
     slug: Mapped[str] = mapped_column(String(256), unique=True, nullable=False, index=True)
     description: Mapped[str] = mapped_column(String(512), default='')
-    parent_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    parent_id: Mapped[str | None] = mapped_column(String(64), ForeignKey('content_categories.id'), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)

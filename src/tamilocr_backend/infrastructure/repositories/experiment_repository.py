@@ -10,9 +10,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLExperimentRepository(SQLBaseRepository[ExperimentEntity, ExperimentModel], ExperimentRepository):
+    model_class = ExperimentModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = ExperimentModel
 
     def _from_model(self, model: ExperimentModel) -> ExperimentEntity:
         return ExperimentEntity(

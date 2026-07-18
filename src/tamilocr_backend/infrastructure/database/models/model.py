@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,14 +27,14 @@ class ModelModel(Base, TimestampMixin):
     extra_metadata: Mapped[dict] = mapped_column('metadata', JSONB, default=dict)
     tags: Mapped[list] = mapped_column(JSONB, default=list)
     is_public: Mapped[bool] = mapped_column(Boolean, default=True)
-    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    owner_id: Mapped[str | None] = mapped_column(String(64), ForeignKey('users.id'), nullable=True)
 
 
 class ModelVersionModel(Base, TimestampMixin):
     __tablename__ = 'model_versions'
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    model_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    model_id: Mapped[str] = mapped_column(String(64), ForeignKey('models.id'), nullable=False, index=True)
     version: Mapped[str] = mapped_column(String(32), nullable=False)
     previous_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     change_log: Mapped[str] = mapped_column(Text, default='')

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import JSON, DateTime, Index, Integer, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tamilocr_backend.infrastructure.database.base import Base, TimestampMixin
@@ -22,7 +22,7 @@ class KnowledgeSourceModel(Base, TimestampMixin):
     last_sync_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_sync_status: Mapped[str] = mapped_column(String(32), default='')
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    owner_id: Mapped[str | None] = mapped_column(String(64), ForeignKey('users.id'), nullable=True)
     config: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
@@ -32,7 +32,7 @@ class KnowledgeArticleModel(Base, TimestampMixin):
     __table_args__ = (Index('ix_knowledge_articles_source_external', 'source_id', 'external_id'),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    source_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(64), ForeignKey('knowledge_sources.id'), nullable=False)
     external_id: Mapped[str] = mapped_column(String(256), nullable=False)
     title: Mapped[str] = mapped_column(String(512), nullable=False)
     content: Mapped[str] = mapped_column(Text, default='')
@@ -51,7 +51,7 @@ class KnowledgeVersionModel(Base, TimestampMixin):
     __tablename__ = 'knowledge_versions'
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    article_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    article_id: Mapped[str] = mapped_column(String(64), ForeignKey('knowledge_articles.id'), nullable=False, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, default='')
     checksum: Mapped[str] = mapped_column(String(128), default='')

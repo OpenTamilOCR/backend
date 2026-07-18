@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 from tamilocr_backend.application.dataset.schemas import (
     AnnotationImportResponse,
@@ -30,6 +29,7 @@ from tamilocr_backend.domain.repositories.dataset_repository import (
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.infrastructure.storage import StorageBackend
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -55,7 +55,7 @@ class DatasetService:
 
         now = datetime.now(UTC)
         dataset = DatasetEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             name=request.name,
             slug=slug,
             description=request.description,
@@ -134,7 +134,7 @@ class DatasetService:
         if not dataset:
             raise NotFoundError(message='Dataset not found')
 
-        sample_id = uuid4().hex
+        sample_id = generate_id()
         storage_path = f'datasets/{dataset_id}/{sample_id}/{image_filename}'
 
         if self._storage:

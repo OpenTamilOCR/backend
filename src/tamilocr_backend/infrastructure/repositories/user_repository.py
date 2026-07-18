@@ -12,9 +12,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLUserRepository(SQLBaseRepository[UserEntity, UserModel], UserRepository):
+    model_class = UserModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = UserModel
 
     async def get_by_username(self, username: str) -> UserEntity | None:
         result = await self.session.execute(select(UserModel).where(UserModel.username == username))

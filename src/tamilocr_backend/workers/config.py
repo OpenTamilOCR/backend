@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -41,11 +44,10 @@ class CeleryConfig:
         )
 
     def to_dict(self) -> dict[str, object]:
-        result: dict[str, object] = {}
-        for key in dir(self):
-            if key.startswith('_') or key == 'to_dict':
-                continue
-            value = getattr(self, key)
-            if not callable(value):
-                result[key] = value
-        return result
+        from dataclasses import asdict
+
+        data = asdict(self)
+        # broker_url and result_backend are already set via the Celery() constructor
+        data.pop('broker_url', None)
+        data.pop('result_backend', None)
+        return data

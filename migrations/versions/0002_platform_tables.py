@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """platform_tables
 
 Revision ID: 0002

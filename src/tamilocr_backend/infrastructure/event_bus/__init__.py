@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +35,18 @@ class InMemoryEventBus(EventBus):
             try:
                 result = handler(event)
                 if inspect.isawaitable(result):
-                    asyncio.ensure_future(result)
+                    task = asyncio.ensure_future(result)
+                    task.add_done_callback(
+                        lambda t, et=event.event_type: (
+                            logger.exception(
+                                'Async event handler failed',
+                                event_type=et,
+                                error=str(t.exception()),
+                            )
+                            if t.exception()
+                            else None
+                        )
+                    )
             except Exception:
                 logger.exception('Event handler failed', event_type=event.event_type)
 

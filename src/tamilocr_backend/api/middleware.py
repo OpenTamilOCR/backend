@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import time
-import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
@@ -15,19 +14,16 @@ from starlette.responses import JSONResponse
 from tamilocr_backend.config import Settings, get_settings
 from tamilocr_backend.config.constants import AnalyticsEventType
 from tamilocr_backend.domain.entities.analytics import AnalyticsEventEntity
-from tamilocr_backend.infrastructure.database.session import session_makers
 from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.analytics_repository import (
-    SQLAnalyticsEventRepository,
-)
-from tamilocr_backend.security.rate_limit import RateLimiter
+from tamilocr_backend.security.rate_limit import RateLimiter, RedisRateLimiter
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        request_id = request.headers.get('X-Request-ID', uuid.uuid4().hex)
+        request_id = request.headers.get('X-Request-ID', generate_id())
         response = await call_next(request)
         response.headers['X-Request-ID'] = request_id
         return response
@@ -53,11 +49,36 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: FastAPI, settings: Settings) -> None:
         super().__init__(app)
-        self._limiter = RateLimiter(
-            default_limit=settings.rate_limit_default,
-            window_seconds=settings.rate_limit_window_seconds,
-        )
         self._enabled = settings.rate_limit_enabled
+        self._settings = settings
+        self._limiter: RateLimiter | RedisRateLimiter | None = None
+
+    def _get_limiter(self) -> RateLimiter | RedisRateLimiter:
+        if self._limiter is not None:
+            return self._limiter
+
+        try:
+            from tamilocr_backend.infrastructure.cache.redis import _pool as redis_pool
+
+            if redis_pool is not None:
+                from redis.asyncio import Redis
+
+                from tamilocr_backend.security.rate_limit import RedisRateLimiter
+
+                self._limiter = RedisRateLimiter(
+                    redis=Redis(connection_pool=redis_pool),
+                    default_limit=self._settings.rate_limit_default,
+                    window_seconds=self._settings.rate_limit_window_seconds,
+                )
+                return self._limiter
+        except Exception:
+            pass
+
+        self._limiter = RateLimiter(
+            default_limit=self._settings.rate_limit_default,
+            window_seconds=self._settings.rate_limit_window_seconds,
+        )
+        return self._limiter
 
     async def dispatch(self, request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not self._enabled:
@@ -67,7 +88,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         user_key = getattr(request.state, 'user_id', None)
         key = f'ratelimit:{user_key or client_ip}'
 
-        allowed, retry_after = self._limiter.check(key)
+        limiter = self._get_limiter()
+        result = limiter.check(key)
+        if hasattr(result, '__await__'):
+            allowed, retry_after = await result
+        else:
+            allowed, retry_after = result
+
         if not allowed:
             return JSONResponse(
                 status_code=429,
@@ -83,7 +110,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             )
 
         response = await call_next(request)
-        remaining = self._limiter.get_remaining(key)
+        remaining_result = limiter.get_remaining(key)
+        if hasattr(remaining_result, '__await__'):
+            remaining = await remaining_result
+        else:
+            remaining = remaining_result
         response.headers['X-RateLimit-Remaining'] = str(remaining)
         return response
 
@@ -130,27 +161,25 @@ class AnalyticsRecordingMiddleware(BaseHTTPMiddleware):
 
         if request.url.path.startswith(('/v1/', '/api/')):
             try:
-                maker = session_makers.get('default')
-                if maker:
-                    async with maker() as session:
-                        repo = SQLAnalyticsEventRepository(session)
-                        event = AnalyticsEventEntity(
-                            id=uuid.uuid4().hex,
-                            event_type=AnalyticsEventType.API_REQUEST,
-                            user_id=getattr(request.state, 'user_id', None),
-                            session_id=request.headers.get('X-Session-ID'),
-                            ip_address=request.client.host if request.client else None,
-                            user_agent=request.headers.get('user-agent'),
-                            path=str(request.url.path),
-                            method=request.method,
-                            status_code=response.status_code,
-                            duration_ms=round(duration * 1000, 2),
-                            properties={'query_params': dict(request.query_params)},
-                            created_at=datetime.now(UTC),
-                        )
-                        await repo.create(event)
+                from tamilocr_backend.api.analytics_buffer import analytics_buffer
+
+                event = AnalyticsEventEntity(
+                    id=generate_id(),
+                    event_type=AnalyticsEventType.API_REQUEST,
+                    user_id=getattr(request.state, 'user_id', None),
+                    session_id=request.headers.get('X-Session-ID'),
+                    ip_address=request.client.host if request.client else None,
+                    user_agent=request.headers.get('user-agent'),
+                    path=str(request.url.path),
+                    method=request.method,
+                    status_code=response.status_code,
+                    duration_ms=round(duration * 1000, 2),
+                    properties={'query_params': dict(request.query_params)},
+                    created_at=datetime.now(UTC),
+                )
+                analytics_buffer.add(event)
             except Exception:
-                pass
+                logger.warning('Analytics queueing failed', path=str(request.url.path), exc_info=True)
 
         return response
 

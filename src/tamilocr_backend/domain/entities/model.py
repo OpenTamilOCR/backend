@@ -22,7 +22,7 @@ class ModelEntity(BaseEntity):
     license: str = 'Apache-2.0'
     language: str = 'tam'
     metrics: BenchmarkMetrics | None = None
-    metadata: dict[str, Any] = {}
+    extra_metadata: dict[str, Any] = {}
     tags: list[str] = []
     is_public: bool = True
     owner_id: str | None = None

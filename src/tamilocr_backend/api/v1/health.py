@@ -6,21 +6,17 @@ from __future__ import annotations
 import time
 
 from fastapi import APIRouter, Depends
-from prometheus_client import Counter, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 
 from tamilocr_backend.api.schemas.common import HealthSchema
 from tamilocr_backend.config import Settings, get_settings
-from tamilocr_backend.infrastructure.cache.redis import _pool as redis_pool
 from tamilocr_backend.infrastructure.database.session import session_makers
 
 router = APIRouter(tags=['health'])
 
 _start_time = time.monotonic()
 
-REQUEST_COUNT = Counter('http_requests_total', 'Total HTTP requests', ['method', 'endpoint', 'status'])
-REQUEST_LATENCY = Histogram('http_request_duration_seconds', 'HTTP request latency', ['method', 'endpoint'])
 
 
 def setup_metrics(app):
@@ -40,14 +36,13 @@ async def _check_db() -> str:
 
 
 async def _check_redis() -> str:
-    if redis_pool is None:
+    from tamilocr_backend.infrastructure.cache.redis import get_redis_cache, is_redis_initialized
+
+    if not is_redis_initialized():
         return 'not_initialized'
     try:
-        from redis.asyncio import Redis
-
-        r = Redis(connection_pool=redis_pool)
-        await r.ping()
-        await r.aclose()
+        cache = await get_redis_cache()
+        await cache.ping()
         return 'ok'
     except Exception:
         return 'unreachable'

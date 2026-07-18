@@ -1,11 +1,17 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from tamilocr_backend.domain.entities.audit import AuditEntryEntity
-from tamilocr_backend.domain.repositories.audit_repository import AuditEntryRepository
 from tamilocr_backend.domain.services.event_bus import DomainEvent, EventBus
 from tamilocr_backend.infrastructure.logging.setup import get_logger
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
 
 logger = get_logger(__name__)
 
@@ -29,9 +35,24 @@ AUDIT_EVENTS = {
 }
 
 
-def register_audit_subscribers(event_bus: EventBus, audit_repo: AuditEntryRepository) -> None:
-    def _record(event: DomainEvent) -> None:
-        import asyncio
+def register_audit_subscribers(event_bus: EventBus, session_maker: async_sessionmaker | None = None) -> None:
+    """Register audit event subscribers.
+
+    Uses a session_maker to obtain a fresh DB session per event,
+    avoiding stale session issues from startup-time injection.
+    """
+
+    async def _record(event: DomainEvent) -> None:
+        if session_maker is None:
+            # Fall back to session_makers registry if no maker provided
+            from tamilocr_backend.infrastructure.database.session import session_makers
+
+            maker = session_makers.get('default')
+            if maker is None:
+                logger.warning('No database session available for audit recording')
+                return
+        else:
+            maker = session_maker
 
         payload = event.payload
         entry = AuditEntryEntity(
@@ -46,13 +67,14 @@ def register_audit_subscribers(event_bus: EventBus, audit_repo: AuditEntryReposi
             created_at=datetime.now(UTC),
         )
         try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                asyncio.ensure_future(audit_repo.create(entry))
-            else:
-                loop.run_until_complete(audit_repo.create(entry))
-        except RuntimeError:
-            asyncio.run(audit_repo.create(entry))
+            from tamilocr_backend.infrastructure.repositories.audit_repository import (
+                SQLAuditEntryRepository,
+            )
+
+            async with maker() as session:
+                repo = SQLAuditEntryRepository(session)
+                await repo.create(entry)
+                await session.commit()
         except Exception:
             logger.exception('Failed to record audit entry', event_type=event.event_type)
 

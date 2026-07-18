@@ -1,8 +1,10 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from tamilocr_backend.application.content.schemas import (
     ContentCategoryCreateRequest,
@@ -28,6 +30,7 @@ from tamilocr_backend.domain.repositories.content_repository import (
 )
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -58,10 +61,10 @@ class ContentManagementService:
         slug = _slugify(request.title)
         existing = await self._doc_repo.get_by_slug(slug)
         if existing:
-            slug = f'{slug}-{uuid4().hex[:8]}'
+            slug = f'{slug}-{generate_id()[:8]}'
 
         doc = ContentDocumentEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             title=request.title,
             slug=slug,
             content_type=ContentType(request.content_type),
@@ -191,7 +194,7 @@ class ContentManagementService:
         version = (latest.version + 1) if latest else 1
 
         ver = ContentVersionEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             document_id=doc_id,
             version=version,
             title=doc.title,
@@ -237,7 +240,7 @@ class ContentManagementService:
 
         now = datetime.now(UTC)
         cat = ContentCategoryEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             name=request.name,
             slug=slug,
             description=request.description,

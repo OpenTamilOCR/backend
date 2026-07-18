@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import DateTime, Float, Integer, String, Text
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,7 +24,7 @@ class JobModel(Base, TimestampMixin):
     priority: Mapped[int] = mapped_column(Integer, default=0)
     max_retries: Mapped[int] = mapped_column(Integer, default=3)
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
-    owner_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    owner_id: Mapped[str | None] = mapped_column(String(64), ForeignKey('users.id'), nullable=True)
     celery_task_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     scheduled_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)

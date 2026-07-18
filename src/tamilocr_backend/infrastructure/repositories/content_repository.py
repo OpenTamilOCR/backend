@@ -27,9 +27,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 class SQLContentDocumentRepository(
     SQLBaseRepository[ContentDocumentEntity, ContentDocumentModel], ContentDocumentRepository
 ):
+    model_class = ContentDocumentModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = ContentDocumentModel
 
     async def get_by_slug(self, slug: str) -> ContentDocumentEntity | None:
         result = await self.session.execute(select(ContentDocumentModel).where(ContentDocumentModel.slug == slug))
@@ -92,9 +93,10 @@ class SQLContentDocumentRepository(
 class SQLContentVersionRepository(
     SQLBaseRepository[ContentVersionEntity, ContentVersionModel], ContentVersionRepository
 ):
+    model_class = ContentVersionModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = ContentVersionModel
 
     async def list_by_document(self, document_id: str) -> list[ContentVersionEntity]:
         result = await self.session.execute(
@@ -131,9 +133,10 @@ class SQLContentVersionRepository(
 class SQLContentCategoryRepository(
     SQLBaseRepository[ContentCategoryEntity, ContentCategoryModel], ContentCategoryRepository
 ):
+    model_class = ContentCategoryModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = ContentCategoryModel
 
     async def get_by_slug(self, slug: str) -> ContentCategoryEntity | None:
         result = await self.session.execute(select(ContentCategoryModel).where(ContentCategoryModel.slug == slug))

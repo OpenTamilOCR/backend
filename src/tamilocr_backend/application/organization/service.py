@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from tamilocr_backend.application.organization.schemas import (
     AddMemberRequest,
@@ -29,6 +28,7 @@ from tamilocr_backend.domain.repositories.organization_repository import (
 )
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -51,7 +51,7 @@ class OrganizationService:
 
         now = datetime.now(UTC)
         org = OrganizationEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             name=request.name,
             slug=request.slug,
             description=request.description,
@@ -117,7 +117,7 @@ class OrganizationService:
             raise NotFoundError(message='Organization not found')
         now = datetime.now(UTC)
         team = TeamEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             name=request.name,
             description=request.description,
             organization_id=org_id,

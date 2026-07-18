@@ -18,9 +18,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLModelRepository(SQLBaseRepository[ModelEntity, ModelModel], ModelRepository):
+    model_class = ModelModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = ModelModel
 
     async def get_by_slug(self, slug: str) -> ModelEntity | None:
         result = await self.session.execute(select(ModelModel).where(ModelModel.slug == slug))
@@ -50,9 +51,10 @@ class SQLModelRepository(SQLBaseRepository[ModelEntity, ModelModel], ModelReposi
 
 
 class SQLModelVersionRepository(SQLBaseRepository[ModelVersionEntity, ModelVersionModel], ModelVersionRepository):
+    model_class = ModelVersionModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = ModelVersionModel
 
     async def get_by_model_and_version(self, model_id: str, version: str) -> ModelVersionEntity | None:
         result = await self.session.execute(

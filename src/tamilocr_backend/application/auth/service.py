@@ -4,6 +4,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tamilocr_backend.infrastructure.cache.redis import RedisCache
 
 from tamilocr_backend.application.auth.schemas import (
     LoginRequest,
@@ -32,11 +36,20 @@ from tamilocr_backend.shared.exceptions import (
 logger = get_logger(__name__)
 
 
+# Redis key prefix for blacklisted refresh tokens
+_BLACKLIST_PREFIX = 'token:blacklist:'
+
+
 class AuthService:
-    def __init__(self, user_repo: UserRepository, settings: Settings) -> None:
+    def __init__(
+        self,
+        user_repo: UserRepository,
+        settings: Settings,
+        cache: RedisCache | None = None,
+    ) -> None:
         self._user_repo = user_repo
         self._settings = settings
-        self._blacklisted_tokens: set[str] = set()
+        self._cache = cache
 
     async def register(self, request: RegisterRequest) -> TokenResponse:
         existing_username = await self._user_repo.get_by_username(request.username)
@@ -106,7 +119,7 @@ class AuthService:
         )
 
     async def refresh(self, refresh_token: str) -> TokenResponse:
-        if refresh_token in self._blacklisted_tokens:
+        if self._cache and await self._cache.exists(f'{_BLACKLIST_PREFIX}{refresh_token}'):
             raise InvalidTokenError(detail='Token has been revoked')
 
         try:
@@ -140,7 +153,9 @@ class AuthService:
         )
 
     async def logout(self, refresh_token: str) -> None:
-        self._blacklisted_tokens.add(refresh_token)
+        if self._cache:
+            ttl = self._settings.jwt_refresh_expiration_days * 86400  # seconds
+            await self._cache.set(f'{_BLACKLIST_PREFIX}{refresh_token}', True, ttl=ttl)
         logger.info('User logged out')
 
     async def get_current_user(self, user_id: str) -> UserResponse:

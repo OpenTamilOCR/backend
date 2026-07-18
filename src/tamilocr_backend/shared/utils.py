@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import unicodedata
 from datetime import UTC, datetime
-from typing import Any
 from uuid import uuid4
 
 
@@ -47,23 +46,3 @@ def sanitize_filename(filename: str) -> str:
     return filename
 
 
-def paginate(
-    items: list,
-    total: int,
-    offset: int = 0,
-    limit: int = 20,
-    cursor: str | None = None,
-) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        'data': items,
-        'meta': {
-            'total_count': total,
-        },
-        'pagination': {
-            'page_size': limit,
-            'has_more': (offset + limit) < total,
-        },
-    }
-    if cursor:
-        result['pagination']['cursor'] = cursor
-    return result

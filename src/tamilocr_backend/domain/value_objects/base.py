@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 from typing import Any
-from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from tamilocr_backend.shared.utils import generate_id
+
 
 class BaseEntity(BaseModel):
-    id: str = Field(default_factory=lambda: uuid4().hex)
+    id: str = Field(default_factory=lambda: generate_id())
 
     def to_dict(self) -> dict[str, Any]:
         return self.model_dump()

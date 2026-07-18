@@ -24,9 +24,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLDatasetRepository(SQLBaseRepository[DatasetEntity, DatasetModel], DatasetRepository):
+    model_class = DatasetModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = DatasetModel
 
     async def get_by_slug(self, slug: str) -> DatasetEntity | None:
         result = await self.session.execute(select(DatasetModel).where(DatasetModel.slug == slug))
@@ -64,9 +65,10 @@ class SQLDatasetRepository(SQLBaseRepository[DatasetEntity, DatasetModel], Datas
 class SQLDatasetVersionRepository(
     SQLBaseRepository[DatasetVersionEntity, DatasetVersionModel], DatasetVersionRepository
 ):
+    model_class = DatasetVersionModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = DatasetVersionModel
 
     async def get_by_dataset_and_version(self, dataset_id: str, version: str) -> DatasetVersionEntity | None:
         result = await self.session.execute(
@@ -104,9 +106,10 @@ class SQLDatasetVersionRepository(
 
 
 class SQLAnnotationRepository(SQLBaseRepository[AnnotationEntity, AnnotationModel], AnnotationRepository):
+    model_class = AnnotationModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = AnnotationModel
 
     async def list_by_dataset(self, dataset_id: str) -> list[AnnotationEntity]:
         from sqlalchemy import select

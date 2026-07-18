@@ -33,7 +33,7 @@ class DatasetEntity(BaseEntity):
     total_samples: int = 0
     total_images: int = 0
     statistics: DatasetStatistics | None = None
-    metadata: dict[str, Any] = {}
+    extra_metadata: dict[str, Any] = {}
     tags: list[str] = []
     is_public: bool = True
     owner_id: str | None = None
@@ -67,6 +67,6 @@ class AnnotationEntity(BaseEntity):
     bounding_box: dict[str, Any]
     ground_truth_tier: GroundTruthTier = GroundTruthTier.SILVER
     verified: bool = False
-    metadata: dict[str, Any] = {}
+    extra_metadata: dict[str, Any] = {}
     created_at: datetime
     updated_at: datetime

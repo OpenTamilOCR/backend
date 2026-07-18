@@ -28,9 +28,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 class SQLKnowledgeSourceRepository(
     SQLBaseRepository[KnowledgeSourceEntity, KnowledgeSourceModel], KnowledgeSourceRepository
 ):
+    model_class = KnowledgeSourceModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = KnowledgeSourceModel
 
     async def get_by_url(self, url: str) -> KnowledgeSourceEntity | None:
         result = await self.session.execute(select(KnowledgeSourceModel).where(KnowledgeSourceModel.url == url))
@@ -82,9 +83,10 @@ class SQLKnowledgeSourceRepository(
 class SQLKnowledgeArticleRepository(
     SQLBaseRepository[KnowledgeArticleEntity, KnowledgeArticleModel], KnowledgeArticleRepository
 ):
+    model_class = KnowledgeArticleModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = KnowledgeArticleModel
 
     async def get_by_external_id(self, source_id: str, external_id: str) -> KnowledgeArticleEntity | None:
         result = await self.session.execute(
@@ -154,9 +156,10 @@ class SQLKnowledgeArticleRepository(
 class SQLKnowledgeVersionRepository(
     SQLBaseRepository[KnowledgeVersionEntity, KnowledgeVersionModel], KnowledgeVersionRepository
 ):
+    model_class = KnowledgeVersionModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = KnowledgeVersionModel
 
     async def list_by_article(self, article_id: str) -> list[KnowledgeVersionEntity]:
         result = await self.session.execute(

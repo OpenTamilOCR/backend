@@ -19,9 +19,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLBenchmarkRunRepository(SQLBaseRepository[BenchmarkRunEntity, BenchmarkRunModel], BenchmarkRunRepository):
+    model_class = BenchmarkRunModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = BenchmarkRunModel
 
     async def get_by_model_and_dataset(self, model_id: str, dataset_id: str) -> list[BenchmarkRunEntity]:
         result = await self.session.execute(
@@ -59,9 +60,10 @@ class SQLBenchmarkRunRepository(SQLBaseRepository[BenchmarkRunEntity, BenchmarkR
 class SQLBenchmarkResultRepository(
     SQLBaseRepository[BenchmarkResultEntity, BenchmarkResultModel], BenchmarkResultRepository
 ):
+    model_class = BenchmarkResultModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = BenchmarkResultModel
 
     async def get_by_model(self, model_id: str, limit: int = 20) -> list[BenchmarkResultEntity]:
         result = await self.session.execute(

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from hashlib import sha256
-from uuid import uuid4
 
 from tamilocr_backend.application.knowledge.schemas import (
     KnowledgeArticleResponse,
@@ -30,6 +29,7 @@ from tamilocr_backend.infrastructure.integrations import (
 )
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -54,7 +54,7 @@ class KnowledgeService:
 
         now = datetime.now(UTC)
         source = KnowledgeSourceEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             name=request.name,
             source_type=KnowledgeSourceType(request.source_type),
             url=request.url,
@@ -102,7 +102,7 @@ class KnowledgeService:
                     await self._article_repo.update(existing)
                 else:
                     article = KnowledgeArticleEntity(
-                        id=uuid4().hex,
+                        id=generate_id(),
                         source_id=source_id,
                         external_id=result.external_id,
                         title=result.title,

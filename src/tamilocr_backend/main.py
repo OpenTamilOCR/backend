@@ -47,14 +47,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.on_event('startup')
     async def startup() -> None:
+        from tamilocr_backend.api.analytics_buffer import analytics_buffer
         from tamilocr_backend.infrastructure.cache.redis import init_redis
         from tamilocr_backend.infrastructure.database.session import init_database
         from tamilocr_backend.infrastructure.event_bus import get_default_bus
         from tamilocr_backend.infrastructure.search import create_search_backend
+        from tamilocr_backend.infrastructure.subscribers.audit_logger import register_audit_subscribers
         from tamilocr_backend.infrastructure.subscribers.search_indexer import register_search_subscribers
 
         await init_database(settings)
         await init_redis(settings)
+        analytics_buffer.start()
 
         from typing import cast
 
@@ -64,15 +67,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         event_bus = get_default_bus()
         maker = cast(async_sessionmaker[AsyncSession], session_makers.get('default'))
-        async with maker() as session:
-            search_backend = create_search_backend(session)
-            register_search_subscribers(event_bus, search_backend)
+
+        # Create a dedicated session for the search backend that persists across the app lifecycle.
+        # This session is used only for search indexing subscriber events.
+        search_session = maker()
+        search_backend = create_search_backend(search_session)
+        register_search_subscribers(event_bus, search_backend)
+
+        # Audit subscribers create their own session per event via the session_maker
+        register_audit_subscribers(event_bus, session_maker=maker)
 
     @app.on_event('shutdown')
     async def shutdown() -> None:
+        from tamilocr_backend.api.analytics_buffer import analytics_buffer
         from tamilocr_backend.infrastructure.cache.redis import close_redis
         from tamilocr_backend.infrastructure.database.session import close_database
 
+        await analytics_buffer.stop()
         await close_database()
         await close_redis()
 

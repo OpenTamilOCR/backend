@@ -36,7 +36,7 @@ class KnowledgeArticleEntity(BaseEntity):
     summary: str | None = None
     language: str = 'en'
     tags: list[str] = []
-    extra_metadata: dict = {}
+    metadata: dict = {}
     checksum: str | None = None
     published_at: datetime | None = None
     created_at: datetime

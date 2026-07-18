@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from tamilocr_backend.workers.tasks.analytics_aggregation import analytics_aggregate
 from tamilocr_backend.workers.tasks.benchmark import benchmark_task
 from tamilocr_backend.workers.tasks.dataset import dataset_processing_task

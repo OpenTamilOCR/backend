@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession

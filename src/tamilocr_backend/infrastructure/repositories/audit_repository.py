@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -11,9 +14,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 
 
 class SQLAuditEntryRepository(SQLBaseRepository[AuditEntryEntity, AuditEntryModel], AuditEntryRepository):
+    model_class = AuditEntryModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = AuditEntryModel
 
     def _from_model(self, model: AuditEntryModel) -> AuditEntryEntity:
         return AuditEntryEntity(

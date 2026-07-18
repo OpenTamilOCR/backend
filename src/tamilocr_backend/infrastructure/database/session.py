@@ -8,7 +8,6 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
-    AsyncSessionTransaction,
     async_sessionmaker,
     create_async_engine,
 )
@@ -51,6 +50,6 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 @asynccontextmanager
-async def transaction(session: AsyncSession) -> AsyncIterator[AsyncSessionTransaction]:
+async def transaction(session: AsyncSession) -> AsyncIterator[AsyncSession]:
     async with session.begin():
-        yield session.begin()
+        yield session

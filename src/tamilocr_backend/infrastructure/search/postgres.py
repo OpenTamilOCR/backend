@@ -1,6 +1,9 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import DateTime, Float, Index, String, Text, text
@@ -69,7 +72,7 @@ class PostgresSearchBackend(SearchBackend):
                 updated_at = EXCLUDED.updated_at
             """
         )
-        now = datetime.now()
+        now = datetime.now(UTC)
         await self._session.execute(
             stmt,
             {
@@ -93,7 +96,7 @@ class PostgresSearchBackend(SearchBackend):
     async def bulk_index(self, documents: list[SearchDocument]) -> None:
         if not documents:
             return
-        now = datetime.now()
+        now = datetime.now(UTC)
         for doc in documents:
             stmt = text(
                 """

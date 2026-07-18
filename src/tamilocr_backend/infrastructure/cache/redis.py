@@ -25,6 +25,10 @@ async def close_redis() -> None:
         _pool = None
 
 
+def is_redis_initialized() -> bool:
+    return _pool is not None
+
+
 async def get_redis_cache() -> RedisCache:
     if _pool is None:
         raise RuntimeError('Redis not initialized. Call init_redis() first.')
@@ -50,6 +54,9 @@ class RedisCache:
 
     async def exists(self, key: str) -> bool:
         return await self._client.exists(key) > 0
+
+    async def ping(self) -> bool:
+        return await self._client.ping()
 
     async def clear_pattern(self, pattern: str) -> None:
         cursor = 0

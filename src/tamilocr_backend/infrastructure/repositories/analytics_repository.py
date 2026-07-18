@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -14,9 +17,10 @@ from tamilocr_backend.infrastructure.repositories.base import SQLBaseRepository
 class SQLAnalyticsEventRepository(
     SQLBaseRepository[AnalyticsEventEntity, AnalyticsEventModel], AnalyticsEventRepository
 ):
+    model_class = AnalyticsEventModel
+
     def __init__(self, session) -> None:
         super().__init__(session)
-        self.model_class = AnalyticsEventModel
 
     async def count_by_type(self, event_type: str, since: datetime | None = None) -> int:
         query = select(func.count()).where(AnalyticsEventModel.event_type == event_type)

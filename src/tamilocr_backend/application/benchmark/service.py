@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from tamilocr_backend.application.benchmark.schemas import (
     BenchmarkResultResponse,
@@ -23,6 +22,7 @@ from tamilocr_backend.domain.repositories.job_repository import JobRepository
 from tamilocr_backend.domain.value_objects.metrics import BenchmarkMetrics
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -77,7 +77,7 @@ class BenchmarkService:
     ) -> BenchmarkRunResponse:
         now = datetime.now(UTC)
         run = BenchmarkRunEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             model_id=model_id,
             model_version=model_version,
             dataset_id=dataset_id,
@@ -91,7 +91,7 @@ class BenchmarkService:
         created_run = await self._run_repo.create(run)
 
         job = JobEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             job_type=JobType.BENCHMARK,
             status=JobStatus.PENDING,
             payload={

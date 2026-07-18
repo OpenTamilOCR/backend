@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 from tamilocr_backend.application.job.schemas import JobResponse, PaginatedJobResponse
 from tamilocr_backend.domain.entities.job import JobEntity
 from tamilocr_backend.domain.repositories.job_repository import JobRepository
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import NotFoundError
+from tamilocr_backend.shared.utils import generate_id
 
 logger = get_logger(__name__)
 
@@ -24,7 +24,7 @@ class JobService:
         self, job_type: str, status: str, owner_id: str | None = None, payload: dict[str, Any] | None = None
     ) -> JobResponse:
         job = JobEntity(
-            id=uuid4().hex,
+            id=generate_id(),
             job_type=job_type,
             status=status,
             payload=payload or {},

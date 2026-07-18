@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import abc
 import builtins
 from typing import Any, TypeVar
 
@@ -16,10 +17,14 @@ TEntity = TypeVar('TEntity', bound=BaseEntity)
 TModel = TypeVar('TModel', bound=Base)
 
 
-class SQLBaseRepository[TEntity, TModel]:
+class SQLBaseRepository[TEntity, TModel](abc.ABC):
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
-        self.model_class: type[TModel] = None  # type: ignore[assignment]
+
+    @property
+    @abc.abstractmethod
+    def model_class(self) -> type[TModel]:
+        pass
 
     async def create(self, entity: TEntity) -> TEntity:
         model = self._to_model(entity)
@@ -89,9 +94,8 @@ class SQLBaseRepository[TEntity, TModel]:
 
     def _to_model(self, entity: TEntity) -> TModel:
         model_data = entity.to_dict()
-        if 'extra_metadata' in model_data:
-            model_data['metadata'] = model_data.pop('extra_metadata')
         return self.model_class(**model_data)
 
+    @abc.abstractmethod
     def _from_model(self, model: TModel) -> TEntity:
-        raise NotImplementedError
+        pass

@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import builtins
+from functools import partial
 
 import boto3
 from botocore.exceptions import ClientError
@@ -38,16 +40,23 @@ class S3Storage(StorageBackend):
         except ClientError:
             self.client.create_bucket(Bucket=self.bucket)
 
+    async def _run_sync(self, func, *args, **kwargs):
+        """Run a synchronous boto3 call in a thread executor to avoid blocking the event loop."""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, partial(func, *args, **kwargs))
+
     async def store(self, path: str, data: bytes, content_type: str = 'application/octet-stream') -> str:
         try:
-            self.client.put_object(Bucket=self.bucket, Key=path, Body=data, ContentType=content_type)
+            await self._run_sync(
+                self.client.put_object, Bucket=self.bucket, Key=path, Body=data, ContentType=content_type
+            )
             return f's3://{self.bucket}/{path}'
         except ClientError as e:
             raise StorageError(f'S3 store failed: {e}', path, e) from e
 
     async def retrieve(self, path: str) -> bytes:
         try:
-            response = self.client.get_object(Bucket=self.bucket, Key=path)
+            response = await self._run_sync(self.client.get_object, Bucket=self.bucket, Key=path)
             return response['Body'].read()
         except ClientError as e:
             if e.response['Error']['Code'] == 'NoSuchKey':
@@ -56,20 +65,20 @@ class S3Storage(StorageBackend):
 
     async def delete(self, path: str) -> None:
         try:
-            self.client.delete_object(Bucket=self.bucket, Key=path)
+            await self._run_sync(self.client.delete_object, Bucket=self.bucket, Key=path)
         except ClientError as e:
             raise StorageError(f'S3 delete failed: {e}', path, e) from e
 
     async def exists(self, path: str) -> bool:
         try:
-            self.client.head_object(Bucket=self.bucket, Key=path)
+            await self._run_sync(self.client.head_object, Bucket=self.bucket, Key=path)
             return True
         except ClientError:
             return False
 
     async def list(self, prefix: str) -> builtins.list[str]:
         try:
-            response = self.client.list_objects_v2(Bucket=self.bucket, Prefix=prefix)
+            response = await self._run_sync(self.client.list_objects_v2, Bucket=self.bucket, Prefix=prefix)
             if 'Contents' not in response:
                 return []
             return [obj['Key'] for obj in response['Contents']]
@@ -78,8 +87,11 @@ class S3Storage(StorageBackend):
 
     async def get_url(self, path: str, expires_in: int = 3600) -> str:
         try:
-            return self.client.generate_presigned_url(
-                'get_object', Params={'Bucket': self.bucket, 'Key': path}, ExpiresIn=expires_in
+            return await self._run_sync(
+                self.client.generate_presigned_url,
+                'get_object',
+                Params={'Bucket': self.bucket, 'Key': path},
+                ExpiresIn=expires_in,
             )
         except ClientError as e:
             raise StorageError(f'S3 URL generation failed: {e}', path, e) from e
@@ -88,6 +100,10 @@ class S3Storage(StorageBackend):
         try:
             objects = await self.list(prefix)
             if objects:
-                self.client.delete_objects(Bucket=self.bucket, Delete={'Objects': [{'Key': k} for k in objects]})
+                await self._run_sync(
+                    self.client.delete_objects,
+                    Bucket=self.bucket,
+                    Delete={'Objects': [{'Key': k} for k in objects]},
+                )
         except ClientError as e:
             raise StorageError(f'S3 prefix delete failed: {e}', prefix, e) from e

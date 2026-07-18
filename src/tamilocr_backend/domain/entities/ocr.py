@@ -39,5 +39,5 @@ class OCRResultEntity(BaseEntity):
     characters: list[dict[str, Any]] = []
     warnings: list[str] = []
     errors: list[str] = []
-    metadata: dict[str, Any] = {}
+    extra_metadata: dict[str, Any] = {}
     created_at: datetime

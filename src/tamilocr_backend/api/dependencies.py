@@ -146,7 +146,14 @@ async def get_auth_service(
     user_repo: SQLUserRepository = Depends(get_user_repo),
     settings: Settings = Depends(get_settings),
 ) -> AuthService:
-    return AuthService(user_repo=user_repo, settings=settings)
+    cache = None
+    try:
+        from tamilocr_backend.infrastructure.cache.redis import get_redis_cache
+
+        cache = await get_redis_cache()
+    except RuntimeError:
+        pass  # Redis not initialized (e.g., in testing)
+    return AuthService(user_repo=user_repo, settings=settings, cache=cache)
 
 
 async def get_user_service(
@@ -328,6 +335,7 @@ async def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_security_scheme),
     settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_db_session),
 ) -> UserEntity:
     if credentials is None:
         token = request.headers.get('Authorization', '').removeprefix('Bearer ').strip()
@@ -336,24 +344,19 @@ async def get_current_user(
     else:
         token = credentials.credentials
 
-    maker = cast(async_sessionmaker[AsyncSession] | None, session_makers.get('default'))
-    if maker is None:
-        raise RuntimeError('Database not initialized')
+    try:
+        claims = decode_token(token, settings)
+    except Exception as e:
+        raise AuthenticationError(message='Invalid or expired token') from e
 
-    async with maker() as session:
-        try:
-            claims = decode_token(token, settings)
-        except Exception as e:
-            raise AuthenticationError(message='Invalid or expired token') from e
+    repo = SQLUserRepository(session)
+    user = await repo.get(claims.sub)
+    if user is None:
+        raise AuthenticationError(message='User not found')
+    if not user.is_active:
+        raise AuthenticationError(message='Account is deactivated')
 
-        repo = SQLUserRepository(session)
-        user = await repo.get(claims.sub)
-        if user is None:
-            raise AuthenticationError(message='User not found')
-        if not user.is_active:
-            raise AuthenticationError(message='Account is deactivated')
-
-        return user
+    return user
 
 
 async def get_current_admin_user(

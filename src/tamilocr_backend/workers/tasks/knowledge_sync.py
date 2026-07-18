@@ -1,10 +1,12 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -18,6 +20,7 @@ from tamilocr_backend.infrastructure.database.models.knowledge import (
 )
 from tamilocr_backend.infrastructure.integrations import ProviderRegistry
 from tamilocr_backend.infrastructure.logging.setup import get_logger
+from tamilocr_backend.shared.utils import generate_id
 from tamilocr_backend.workers.base import BaseTask
 from tamilocr_backend.workers.celery_app import celery_app
 
@@ -173,7 +176,7 @@ def _ingest_results(session: Session, source_id: str, results: list[Any], now: d
             if existing.checksum != checksum:
                 session.add(
                     KnowledgeVersionModel(
-                        id=uuid4().hex,
+                        id=generate_id(),
                         article_id=existing.id,
                         version=1,
                         content=result.content,
@@ -187,7 +190,7 @@ def _ingest_results(session: Session, source_id: str, results: list[Any], now: d
         else:
             session.add(
                 KnowledgeArticleModel(
-                    id=uuid4().hex,
+                    id=generate_id(),
                     source_id=source_id,
                     external_id=result.external_id,
                     title=result.title,

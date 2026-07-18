@@ -1,3 +1,6 @@
+# Copyright (c) OpenTamilOCR Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -5,6 +8,7 @@ from datetime import UTC, datetime
 from tamilocr_backend.config.constants import JobStatus
 from tamilocr_backend.domain.value_objects.metrics import BenchmarkMetrics
 from tamilocr_backend.infrastructure.logging.setup import get_logger
+from tamilocr_backend.shared.utils import generate_id
 from tamilocr_backend.workers.base import BaseTask
 from tamilocr_backend.workers.celery_app import celery_app
 
@@ -54,10 +58,9 @@ def benchmark_task(
             accuracy=100.0,
         )
 
-        import uuid
 
         result = BenchmarkResultModel(
-            id=uuid.uuid4().hex,
+            id=generate_id(),
             run_id=run_id,
             model_id=model_id,
             model_version=model_model.current_version if model_model else '',

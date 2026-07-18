@@ -14,8 +14,8 @@ from tamilocr_backend.infrastructure.logging.setup import get_logger
 
 logger = get_logger(__name__)
 
-ARXIV_API = 'http://export.arxiv.org/api'
-ARXIV_SEARCH = 'http://export.arxiv.org/api/query'
+ARXIV_API = 'https://export.arxiv.org/api'
+ARXIV_SEARCH = 'https://export.arxiv.org/api/query'
 
 
 class ArXivProvider(BaseProvider):

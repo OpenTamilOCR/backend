@@ -51,3 +51,9 @@ class ProviderRegistry:
 
     def clear(self) -> None:
         self._providers.clear()
+
+    @classmethod
+    def reset(cls) -> None:
+        if cls._instance:
+            cls._instance.clear()
+            cls._instance = None
