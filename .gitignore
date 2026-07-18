@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment
+.env
+.env.local
+*.key
+
+# Database
+*.db
+*.sqlite3
+
+# Logs
+*.log
+log/
+
+# Coverage
+htmlcov/
+.coverage*
+coverage/
+
+# Mypy
+.mypy_cache/
+
+# Ruff
+.ruff_cache/
+
+# Prometheus
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/

@@ -1,0 +1,99 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "${TAMILOCR_API_PORT:-8000}:8000"
+    environment:
+      TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@db:5432/tamilocr
+      TAMILOCR_REDIS_URL: redis://redis:6379/0
+      TAMILOCR_CELERY_BROKER_URL: redis://redis:6379/1
+      TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://redis:6379/2
+      TAMILOCR_SECRET_KEY: dev-secret-key-do-not-use-in-production
+      TAMILOCR_DEBUG: "true"
+      TAMILOCR_LOG_LEVEL: DEBUG
+      TAMILOCR_OTEL_ENABLED: "false"
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./migrations:/app/migrations
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: celery -A tamilocr_backend.workers.celery_app worker --loglevel=INFO --concurrency=2
+    environment:
+      TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@db:5432/tamilocr
+      TAMILOCR_REDIS_URL: redis://redis:6379/0
+      TAMILOCR_CELERY_BROKER_URL: redis://redis:6379/1
+      TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://redis:6379/2
+      TAMILOCR_SECRET_KEY: dev-secret-key-do-not-use-in-production
+      TAMILOCR_DEBUG: "true"
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tamilocr
+      POSTGRES_PASSWORD: tamilocr
+      POSTGRES_DB: tamilocr
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tamilocr"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  flower:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: celery -A tamilocr_backend.workers.celery_app flower --port=5555 --loglevel=INFO
+    ports:
+      - "${TAMILOCR_FLOWER_PORT:-5555}:5555"
+    environment:
+      TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@db:5432/tamilocr
+      TAMILOCR_REDIS_URL: redis://redis:6379/0
+      TAMILOCR_CELERY_BROKER_URL: redis://redis:6379/1
+      TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://redis:6379/2
+    depends_on:
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
