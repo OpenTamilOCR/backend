@@ -15,13 +15,13 @@ from tamilocr_backend.application.benchmark.schemas import (
 from tamilocr_backend.config.constants import JobStatus, JobType
 from tamilocr_backend.domain.entities.benchmark import BenchmarkResultEntity, BenchmarkRunEntity
 from tamilocr_backend.domain.entities.job import JobEntity
+from tamilocr_backend.domain.repositories.benchmark_repository import (
+    BenchmarkResultRepository,
+    BenchmarkRunRepository,
+)
+from tamilocr_backend.domain.repositories.job_repository import JobRepository
 from tamilocr_backend.domain.value_objects.metrics import BenchmarkMetrics
 from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.benchmark_repository import (
-    SQLBenchmarkResultRepository,
-    SQLBenchmarkRunRepository,
-)
-from tamilocr_backend.infrastructure.repositories.job_repository import SQLJobRepository
 from tamilocr_backend.shared.exceptions import NotFoundError
 
 logger = get_logger(__name__)
@@ -30,9 +30,9 @@ logger = get_logger(__name__)
 class BenchmarkService:
     def __init__(
         self,
-        run_repo: SQLBenchmarkRunRepository,
-        result_repo: SQLBenchmarkResultRepository,
-        job_repo: SQLJobRepository,
+        run_repo: BenchmarkRunRepository,
+        result_repo: BenchmarkResultRepository,
+        job_repo: JobRepository,
     ) -> None:
         self._run_repo = run_repo
         self._result_repo = result_repo

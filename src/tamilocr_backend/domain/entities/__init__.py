@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from tamilocr_backend.domain.entities.analytics import AnalyticsEventEntity
+from tamilocr_backend.domain.entities.audit import AuditEntryEntity
 from tamilocr_backend.domain.entities.benchmark import BenchmarkResultEntity, BenchmarkRunEntity
 from tamilocr_backend.domain.entities.content import (
     ContentCategoryEntity,
@@ -66,4 +67,5 @@ __all__ = [
     'BoardEntity',
     'BoardColumnEntity',
     'AnalyticsEventEntity',
+    'AuditEntryEntity',
 ]

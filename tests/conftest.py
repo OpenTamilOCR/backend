@@ -26,6 +26,11 @@ def _compile_jsonb_sqlite(element, compiler, **kw):
     return compiler.visit_JSON(element, **kw)
 
 
+@compiles(postgresql.TSVECTOR, 'sqlite')
+def _compile_tsvector_sqlite(element, compiler, **kw):  # noqa: ARG001
+    return 'TEXT'
+
+
 @pytest.fixture(scope='session')
 def settings() -> Settings:
     return Settings(

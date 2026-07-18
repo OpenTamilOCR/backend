@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from tamilocr_backend.domain.repositories.analytics_repository import AnalyticsEventRepository
+from tamilocr_backend.domain.repositories.audit_repository import AuditEntryRepository
 from tamilocr_backend.domain.repositories.base import Repository
 from tamilocr_backend.domain.repositories.benchmark_repository import (
     BenchmarkResultRepository,
@@ -13,6 +14,7 @@ from tamilocr_backend.domain.repositories.content_repository import (
     ContentVersionRepository,
 )
 from tamilocr_backend.domain.repositories.dataset_repository import (
+    AnnotationRepository,
     DatasetRepository,
     DatasetVersionRepository,
 )
@@ -39,6 +41,7 @@ __all__ = [
     'OrganizationRepository',
     'TeamRepository',
     'MembershipRepository',
+    'AnnotationRepository',
     'DatasetRepository',
     'DatasetVersionRepository',
     'ModelRepository',
@@ -53,4 +56,5 @@ __all__ = [
     'ContentVersionRepository',
     'ContentCategoryRepository',
     'AnalyticsEventRepository',
+    'AuditEntryRepository',
 ]

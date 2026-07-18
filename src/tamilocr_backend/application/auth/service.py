@@ -14,8 +14,8 @@ from tamilocr_backend.application.auth.schemas import (
 from tamilocr_backend.config import Settings
 from tamilocr_backend.config.constants import Role
 from tamilocr_backend.domain.entities.user import UserEntity
+from tamilocr_backend.domain.repositories.user_repository import UserRepository
 from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.user_repository import SQLUserRepository
 from tamilocr_backend.security.jwt import (
     create_access_token,
     create_refresh_token,
@@ -33,7 +33,7 @@ logger = get_logger(__name__)
 
 
 class AuthService:
-    def __init__(self, user_repo: SQLUserRepository, settings: Settings) -> None:
+    def __init__(self, user_repo: UserRepository, settings: Settings) -> None:
         self._user_repo = user_repo
         self._settings = settings
         self._blacklisted_tokens: set[str] = set()

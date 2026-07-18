@@ -21,12 +21,12 @@ from tamilocr_backend.domain.entities.content import (
     ContentDocumentEntity,
     ContentVersionEntity,
 )
-from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.content_repository import (
-    SQLContentCategoryRepository,
-    SQLContentDocumentRepository,
-    SQLContentVersionRepository,
+from tamilocr_backend.domain.repositories.content_repository import (
+    ContentCategoryRepository,
+    ContentDocumentRepository,
+    ContentVersionRepository,
 )
+from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
 
 logger = get_logger(__name__)
@@ -43,9 +43,9 @@ def _slugify(text: str) -> str:
 class ContentManagementService:
     def __init__(
         self,
-        document_repo: SQLContentDocumentRepository,
-        version_repo: SQLContentVersionRepository,
-        category_repo: SQLContentCategoryRepository,
+        document_repo: ContentDocumentRepository,
+        version_repo: ContentVersionRepository,
+        category_repo: ContentCategoryRepository,
     ) -> None:
         self._doc_repo = document_repo
         self._version_repo = version_repo

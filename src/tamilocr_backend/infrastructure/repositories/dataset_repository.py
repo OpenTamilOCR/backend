@@ -11,6 +11,7 @@ from tamilocr_backend.domain.entities.dataset import (
     DatasetVersionEntity,
 )
 from tamilocr_backend.domain.repositories.dataset_repository import (
+    AnnotationRepository,
     DatasetRepository,
     DatasetVersionRepository,
 )
@@ -102,10 +103,18 @@ class SQLDatasetVersionRepository(
         )
 
 
-class SQLAnnotationRepository(SQLBaseRepository[AnnotationEntity, AnnotationModel]):
+class SQLAnnotationRepository(SQLBaseRepository[AnnotationEntity, AnnotationModel], AnnotationRepository):
     def __init__(self, session) -> None:
         super().__init__(session)
         self.model_class = AnnotationModel
+
+    async def list_by_dataset(self, dataset_id: str) -> list[AnnotationEntity]:
+        from sqlalchemy import select
+
+        result = await self.session.execute(
+            select(AnnotationModel).where(AnnotationModel.dataset_id == dataset_id)
+        )
+        return [self._from_model(m) for m in result.scalars().all()]
 
     def _from_model(self, model: AnnotationModel) -> AnnotationEntity:
         return AnnotationEntity(

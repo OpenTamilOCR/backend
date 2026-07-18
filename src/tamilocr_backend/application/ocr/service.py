@@ -13,15 +13,15 @@ from tamilocr_backend.application.ocr.schemas import (
 )
 from tamilocr_backend.config.constants import JobStatus, JobType
 from tamilocr_backend.domain.entities.job import JobEntity
+from tamilocr_backend.domain.repositories.job_repository import JobRepository
 from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.job_repository import SQLJobRepository
 from tamilocr_backend.shared.exceptions import ServiceUnavailableError, ValidationError
 
 logger = get_logger(__name__)
 
 
 class OCRService:
-    def __init__(self, job_repo: SQLJobRepository) -> None:
+    def __init__(self, job_repo: JobRepository) -> None:
         self._job_repo = job_repo
 
     async def recognize(self, request: RecognizeRequest) -> RecognizeResponse:

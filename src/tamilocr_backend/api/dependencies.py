@@ -25,7 +25,12 @@ from tamilocr_backend.config import Settings, get_settings
 from tamilocr_backend.config.constants import Role
 from tamilocr_backend.config.constants import StorageBackend as StorageBackendEnum
 from tamilocr_backend.domain.entities.user import UserEntity
+from tamilocr_backend.domain.services.authorization import AuthorizationService
+from tamilocr_backend.domain.services.event_bus import EventBus
+from tamilocr_backend.domain.services.search import SearchBackend
+from tamilocr_backend.infrastructure.authorization import SQLAuthorizationService
 from tamilocr_backend.infrastructure.database.session import session_makers
+from tamilocr_backend.infrastructure.repositories.audit_repository import SQLAuditEntryRepository
 from tamilocr_backend.infrastructure.repositories.benchmark_repository import (
     SQLBenchmarkResultRepository,
     SQLBenchmarkRunRepository,
@@ -59,6 +64,7 @@ from tamilocr_backend.infrastructure.repositories.organization_repository import
     SQLTeamRepository,
 )
 from tamilocr_backend.infrastructure.repositories.user_repository import SQLUserRepository
+from tamilocr_backend.infrastructure.search import create_search_backend
 from tamilocr_backend.infrastructure.storage import LocalStorage, S3Storage, StorageBackend
 from tamilocr_backend.security.jwt import decode_token
 from tamilocr_backend.shared.exceptions import AuthenticationError, ForbiddenError
@@ -293,6 +299,29 @@ async def get_content_service(
     category_repo: SQLContentCategoryRepository = Depends(get_content_category_repo),
 ) -> ContentManagementService:
     return ContentManagementService(document_repo=document_repo, version_repo=version_repo, category_repo=category_repo)
+
+
+async def get_audit_repo(
+    session: AsyncSession = Depends(get_db_session),
+) -> SQLAuditEntryRepository:
+    return SQLAuditEntryRepository(session)
+
+
+async def get_search_backend(
+    session: AsyncSession = Depends(get_db_session),
+) -> SearchBackend:
+    return create_search_backend(session)
+
+
+def get_event_bus() -> EventBus:
+    from tamilocr_backend.infrastructure.event_bus import get_default_bus
+    return get_default_bus()
+
+
+async def get_authorization_service(
+    membership_repo: SQLMembershipRepository = Depends(get_membership_repo),
+) -> AuthorizationService:
+    return SQLAuthorizationService(membership_repo=membership_repo)
 
 
 async def get_current_user(

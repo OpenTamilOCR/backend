@@ -20,15 +20,15 @@ from tamilocr_backend.domain.entities.knowledge import (
     KnowledgeSourceEntity,
     KnowledgeVersionEntity,
 )
+from tamilocr_backend.domain.repositories.knowledge_repository import (
+    KnowledgeArticleRepository,
+    KnowledgeSourceRepository,
+    KnowledgeVersionRepository,
+)
 from tamilocr_backend.infrastructure.integrations import (
     ProviderRegistry,
 )
 from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.knowledge_repository import (
-    SQLKnowledgeArticleRepository,
-    SQLKnowledgeSourceRepository,
-    SQLKnowledgeVersionRepository,
-)
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
 
 logger = get_logger(__name__)
@@ -37,9 +37,9 @@ logger = get_logger(__name__)
 class KnowledgeService:
     def __init__(
         self,
-        source_repo: SQLKnowledgeSourceRepository,
-        article_repo: SQLKnowledgeArticleRepository,
-        version_repo: SQLKnowledgeVersionRepository,
+        source_repo: KnowledgeSourceRepository,
+        article_repo: KnowledgeArticleRepository,
+        version_repo: KnowledgeVersionRepository,
     ) -> None:
         self._source_repo = source_repo
         self._article_repo = article_repo

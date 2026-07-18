@@ -17,11 +17,11 @@ from tamilocr_backend.application.model.schemas import (
 )
 from tamilocr_backend.config.constants import ModelStatus
 from tamilocr_backend.domain.entities.model import ModelEntity, ModelVersionEntity
-from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.model_repository import (
-    SQLModelRepository,
-    SQLModelVersionRepository,
+from tamilocr_backend.domain.repositories.model_repository import (
+    ModelRepository,
+    ModelVersionRepository,
 )
+from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
 
 logger = get_logger(__name__)
@@ -30,8 +30,8 @@ logger = get_logger(__name__)
 class ModelService:
     def __init__(
         self,
-        model_repo: SQLModelRepository,
-        version_repo: SQLModelVersionRepository,
+        model_repo: ModelRepository,
+        version_repo: ModelVersionRepository,
     ) -> None:
         self._model_repo = model_repo
         self._version_repo = version_repo

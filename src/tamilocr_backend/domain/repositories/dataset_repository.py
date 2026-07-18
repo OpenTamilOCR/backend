@@ -5,7 +5,11 @@ from __future__ import annotations
 
 from abc import abstractmethod
 
-from tamilocr_backend.domain.entities.dataset import DatasetEntity, DatasetVersionEntity
+from tamilocr_backend.domain.entities.dataset import (
+    AnnotationEntity,
+    DatasetEntity,
+    DatasetVersionEntity,
+)
 from tamilocr_backend.domain.repositories.base import Repository
 
 
@@ -20,3 +24,8 @@ class DatasetVersionRepository(Repository[DatasetVersionEntity]):
 
     @abstractmethod
     async def list_by_dataset(self, dataset_id: str) -> list[DatasetVersionEntity]: ...
+
+
+class AnnotationRepository(Repository[AnnotationEntity]):
+    @abstractmethod
+    async def list_by_dataset(self, dataset_id: str) -> list[AnnotationEntity]: ...

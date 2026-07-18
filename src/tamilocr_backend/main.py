@@ -49,9 +49,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def startup() -> None:
         from tamilocr_backend.infrastructure.cache.redis import init_redis
         from tamilocr_backend.infrastructure.database.session import init_database
+        from tamilocr_backend.infrastructure.event_bus import get_default_bus
+        from tamilocr_backend.infrastructure.search import create_search_backend
+        from tamilocr_backend.infrastructure.subscribers.search_indexer import register_search_subscribers
 
         await init_database(settings)
         await init_redis(settings)
+
+        from typing import cast
+
+        from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+        from tamilocr_backend.infrastructure.database.session import session_makers
+
+        event_bus = get_default_bus()
+        maker = cast(async_sessionmaker[AsyncSession], session_makers.get('default'))
+        async with maker() as session:
+            search_backend = create_search_backend(session)
+            register_search_subscribers(event_bus, search_backend)
 
     @app.on_event('shutdown')
     async def shutdown() -> None:

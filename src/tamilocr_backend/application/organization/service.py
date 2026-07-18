@@ -22,12 +22,12 @@ from tamilocr_backend.domain.entities.organization import (
     OrganizationEntity,
     TeamEntity,
 )
-from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.organization_repository import (
-    SQLMembershipRepository,
-    SQLOrganizationRepository,
-    SQLTeamRepository,
+from tamilocr_backend.domain.repositories.organization_repository import (
+    MembershipRepository,
+    OrganizationRepository,
+    TeamRepository,
 )
+from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
 
 logger = get_logger(__name__)
@@ -36,9 +36,9 @@ logger = get_logger(__name__)
 class OrganizationService:
     def __init__(
         self,
-        org_repo: SQLOrganizationRepository,
-        team_repo: SQLTeamRepository,
-        membership_repo: SQLMembershipRepository,
+        org_repo: OrganizationRepository,
+        team_repo: TeamRepository,
+        membership_repo: MembershipRepository,
     ) -> None:
         self._org_repo = org_repo
         self._team_repo = team_repo

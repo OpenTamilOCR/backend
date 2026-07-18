@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from tamilocr_backend.infrastructure.database.models.analytics import AnalyticsEventModel
+from tamilocr_backend.infrastructure.database.models.audit import AuditEntryModel
 from tamilocr_backend.infrastructure.database.models.benchmark import (
     BenchmarkResultModel,
     BenchmarkRunModel,
@@ -52,4 +53,5 @@ __all__ = [
     'ContentVersionModel',
     'ContentCategoryModel',
     'AnalyticsEventModel',
+    'AuditEntryModel',
 ]

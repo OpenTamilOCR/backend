@@ -15,8 +15,8 @@ from tamilocr_backend.application.user.schemas import (
 )
 from tamilocr_backend.config.constants import Role
 from tamilocr_backend.domain.entities.user import UserEntity
+from tamilocr_backend.domain.repositories.user_repository import UserRepository
 from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.user_repository import SQLUserRepository
 from tamilocr_backend.security.password import hash_password, verify_password
 from tamilocr_backend.shared.exceptions import (
     ConflictError,
@@ -29,7 +29,7 @@ logger = get_logger(__name__)
 
 
 class UserService:
-    def __init__(self, user_repo: SQLUserRepository) -> None:
+    def __init__(self, user_repo: UserRepository) -> None:
         self._user_repo = user_repo
 
     async def get_profile(self, user_id: str) -> UserResponse:

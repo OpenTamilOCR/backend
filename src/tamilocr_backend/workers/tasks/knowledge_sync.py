@@ -60,7 +60,7 @@ def knowledge_sync_all(self: BaseTask) -> dict[str, Any]:
                     failed += 1
                     continue
 
-                results = asyncio.run(provider.fetch(source.url))
+                results = _run_async(provider.fetch(source.url))
                 _ingest_results(session, source.id, results, now)
                 _mark_success(session, source, now)
                 synced += 1
@@ -104,7 +104,7 @@ def knowledge_sync_source(self: BaseTask, source_id: str) -> dict[str, Any]:
             raise ValueError(f'Provider "{source_entity.provider}" is not registered')
 
         now = datetime.now(UTC)
-        results = asyncio.run(provider.fetch(source_entity.url))
+        results = _run_async(provider.fetch(source_entity.url))
         _ingest_results(session, source_entity.id, results, now)
         _mark_success(session, source_entity, now)
 
@@ -118,6 +118,18 @@ def knowledge_sync_source(self: BaseTask, source_id: str) -> dict[str, Any]:
 
     finally:
         session.close()
+
+
+def _run_async(coro):
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(asyncio.run, coro)
+        return future.result()
 
 
 def _get_due_sources(session: Session) -> list[KnowledgeSourceEntity]:

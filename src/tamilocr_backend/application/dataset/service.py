@@ -22,12 +22,12 @@ from tamilocr_backend.domain.entities.dataset import (
     DatasetEntity,
     DatasetVersionEntity,
 )
-from tamilocr_backend.infrastructure.logging.setup import get_logger
-from tamilocr_backend.infrastructure.repositories.dataset_repository import (
-    SQLAnnotationRepository,
-    SQLDatasetRepository,
-    SQLDatasetVersionRepository,
+from tamilocr_backend.domain.repositories.dataset_repository import (
+    AnnotationRepository,
+    DatasetRepository,
+    DatasetVersionRepository,
 )
+from tamilocr_backend.infrastructure.logging.setup import get_logger
 from tamilocr_backend.infrastructure.storage import StorageBackend
 from tamilocr_backend.shared.exceptions import ConflictError, NotFoundError
 
@@ -37,9 +37,9 @@ logger = get_logger(__name__)
 class DatasetService:
     def __init__(
         self,
-        dataset_repo: SQLDatasetRepository,
-        version_repo: SQLDatasetVersionRepository,
-        annotation_repo: SQLAnnotationRepository | None = None,
+        dataset_repo: DatasetRepository,
+        version_repo: DatasetVersionRepository,
+        annotation_repo: AnnotationRepository | None = None,
         storage: StorageBackend | None = None,
     ) -> None:
         self._dataset_repo = dataset_repo

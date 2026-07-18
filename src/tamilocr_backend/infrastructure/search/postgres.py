@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DDL, DateTime, Float, Index, String, Text, event, text
+from sqlalchemy import DateTime, Float, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -37,25 +37,6 @@ class SearchEntryModel(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     __table_args__ = (Index('ix_search_entries_vector', 'search_vector', postgresql_using='gin'),)
-
-
-_trigger_ddl = DDL(
-    f"""
-    CREATE OR REPLACE FUNCTION {TSVECTOR_FUNCTION_NAME}() RETURNS trigger AS $$
-    BEGIN
-        NEW.search_vector := to_tsvector('simple', COALESCE(NEW.title, '') || ' ' || COALESCE(NEW.content, ''));
-        RETURN NEW;
-    END;
-    $$ LANGUAGE plpgsql;
-
-    DROP TRIGGER IF EXISTS {TSVECTOR_TRIGGER_NAME} ON search_entries;
-    CREATE TRIGGER {TSVECTOR_TRIGGER_NAME}
-        BEFORE INSERT OR UPDATE ON search_entries
-        FOR EACH ROW EXECUTE FUNCTION {TSVECTOR_FUNCTION_NAME}();
-    """
-)
-
-event.listen(SearchEntryModel.__table__, 'after_create', _trigger_ddl)
 
 
 class PostgresSearchBackend(SearchBackend):
