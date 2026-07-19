@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
+import contextlib
 from typing import TYPE_CHECKING
 
 from tamilocr_backend.domain.entities.analytics import AnalyticsEventEntity
@@ -27,10 +28,8 @@ class AnalyticsBuffer:
     async def stop(self) -> None:
         if self._task:
             self._task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._task
-            except asyncio.CancelledError:
-                pass
 
     def add(self, event: AnalyticsEventEntity) -> None:
         try:

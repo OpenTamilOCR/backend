@@ -1,18 +1,23 @@
-# Copyright (c) OpenTamilOCR Contributors
-# SPDX-License-Identifier: Apache-2.0
-
 from __future__ import annotations
+
+import asyncio
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from tamilocr_backend.api.errors import setup_error_handlers
 from tamilocr_backend.api.middleware import setup_middleware
-from tamilocr_backend.api.v1.health import setup_metrics
+from tamilocr_backend.api.v1.health import (
+    application_startup_timestamp,
+    setup_metrics,
+)
 from tamilocr_backend.api.v1.router import router as v1_router
 from tamilocr_backend.config import Settings, get_settings
 from tamilocr_backend.infrastructure.logging.opentelemetry import setup_opentelemetry
-from tamilocr_backend.infrastructure.logging.setup import setup_logging
+from tamilocr_backend.infrastructure.logging.setup import get_logger, setup_logging
+
+logger = get_logger(__name__)
+_SHUTDOWN_TIMEOUT = 30
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,6 +25,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings = get_settings()
 
     setup_logging(settings)
+
+    logger.info(
+        'Application starting',
+        version=settings.app_version,
+        environment=settings.environment.value,
+        debug=settings.debug,
+    )
 
     app = FastAPI(
         title=settings.app_name,
@@ -43,21 +55,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     setup_middleware(app)
     setup_error_handlers(app)
     setup_opentelemetry(app, settings)
-    setup_metrics(app)
+    setup_metrics(app, settings)
 
     @app.on_event('startup')
     async def startup() -> None:
+        import time
+
         from tamilocr_backend.api.analytics_buffer import analytics_buffer
         from tamilocr_backend.infrastructure.cache.redis import init_redis
         from tamilocr_backend.infrastructure.database.session import init_database
         from tamilocr_backend.infrastructure.event_bus import get_default_bus
         from tamilocr_backend.infrastructure.search import create_search_backend
-        from tamilocr_backend.infrastructure.subscribers.audit_logger import register_audit_subscribers
-        from tamilocr_backend.infrastructure.subscribers.search_indexer import register_search_subscribers
+        from tamilocr_backend.infrastructure.subscribers.audit_logger import (
+            register_audit_subscribers,
+        )
+        from tamilocr_backend.infrastructure.subscribers.search_indexer import (
+            register_search_subscribers,
+        )
 
-        await init_database(settings)
-        await init_redis(settings)
+        startup_start = time.monotonic()
+
+        try:
+            await init_database(settings)
+            logger.info('Database initialized')
+        except Exception as e:
+            logger.error('Database initialization failed', error=str(e))
+            raise
+
+        try:
+            await init_redis(settings)
+            logger.info('Redis initialized')
+        except Exception as e:
+            logger.error('Redis initialization failed', error=str(e))
+            raise
+
         analytics_buffer.start()
+        logger.info('Analytics buffer started')
 
         from typing import cast
 
@@ -66,16 +99,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from tamilocr_backend.infrastructure.database.session import session_makers
 
         event_bus = get_default_bus()
-        maker = cast(async_sessionmaker[AsyncSession], session_makers.get('default'))
+        maker = cast(
+            async_sessionmaker[AsyncSession] | None,
+            session_makers.get('default'),
+        )
 
-        # Create a dedicated session for the search backend that persists across the app lifecycle.
-        # This session is used only for search indexing subscriber events.
-        search_session = maker()
-        search_backend = create_search_backend(search_session)
-        register_search_subscribers(event_bus, search_backend)
+        if maker is not None:
+            search_session = maker()
+            search_backend = create_search_backend(search_session, settings=settings)
+            register_search_subscribers(event_bus, search_backend)
+            logger.info('Search subscribers registered')
 
-        # Audit subscribers create their own session per event via the session_maker
-        register_audit_subscribers(event_bus, session_maker=maker)
+            register_audit_subscribers(event_bus, session_maker=maker)
+            logger.info('Audit subscribers registered')
+
+        application_startup_timestamp.set_to_current_time()
+
+        startup_duration = round((time.monotonic() - startup_start) * 1000, 2)
+        logger.info(
+            'Application startup complete',
+            duration_ms=startup_duration,
+            version=settings.app_version,
+            environment=settings.environment.value,
+        )
 
     @app.on_event('shutdown')
     async def shutdown() -> None:
@@ -83,8 +129,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from tamilocr_backend.infrastructure.cache.redis import close_redis
         from tamilocr_backend.infrastructure.database.session import close_database
 
-        await analytics_buffer.stop()
-        await close_database()
-        await close_redis()
+        logger.info('Application shutting down')
+
+        try:
+            await asyncio.wait_for(analytics_buffer.stop(), timeout=5)
+            logger.info('Analytics buffer stopped')
+        except TimeoutError:
+            logger.warning('Analytics buffer stop timed out')
+        except Exception as e:
+            logger.error('Analytics buffer stop failed', error=str(e))
+
+        try:
+            await asyncio.wait_for(close_database(), timeout=_SHUTDOWN_TIMEOUT)
+            logger.info('Database connections closed')
+        except TimeoutError:
+            logger.warning('Database close timed out')
+        except Exception as e:
+            logger.error('Database close failed', error=str(e))
+
+        try:
+            await asyncio.wait_for(close_redis(), timeout=5)
+            logger.info('Redis connections closed')
+        except TimeoutError:
+            logger.warning('Redis close timed out')
+        except Exception as e:
+            logger.error('Redis close failed', error=str(e))
+
+        logger.info('Application shutdown complete')
 
     return app

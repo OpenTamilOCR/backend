@@ -1,90 +1,27 @@
+x-shared-env: &shared-env
+  TAMILOCR_ENVIRONMENT: "${TAMILOCR_ENVIRONMENT:-production}"
+  TAMILOCR_DATABASE_URL: "${TAMILOCR_DATABASE_URL}"
+  TAMILOCR_REDIS_URL: "${TAMILOCR_REDIS_URL:-redis://redis:6379/0}"
+  TAMILOCR_CELERY_BROKER_URL: "${TAMILOCR_CELERY_BROKER_URL:-redis://redis:6379/1}"
+  TAMILOCR_CELERY_RESULT_BACKEND_URL: "${TAMILOCR_CELERY_RESULT_BACKEND_URL:-redis://redis:6379/2}"
+  TAMILOCR_SECRET_KEY: "${TAMILOCR_SECRET_KEY}"
+  TAMILOCR_LOG_LEVEL: "${TAMILOCR_LOG_LEVEL:-INFO}"
+  TAMILOCR_DATABASE_SSL_MODE: "${TAMILOCR_DATABASE_SSL_MODE:-prefer}"
+
+x-default-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+    compress: "true"
+
 services:
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-    ports:
-      - "${TAMILOCR_API_PORT:-8000}:8000"
-    environment:
-      TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@db:5432/tamilocr
-      TAMILOCR_REDIS_URL: redis://redis:6379/0
-      TAMILOCR_CELERY_BROKER_URL: redis://redis:6379/1
-      TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://redis:6379/2
-      TAMILOCR_SECRET_KEY: dev-secret-key-do-not-use-in-production
-      TAMILOCR_DEBUG: "true"
-      TAMILOCR_LOG_LEVEL: DEBUG
-      TAMILOCR_OTEL_ENABLED: "false"
-    volumes:
-      - ./src:/app/src
-      - ./data:/app/data
-      - ./migrations:/app/migrations
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    restart: unless-stopped
-
-  worker:
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-    command: celery -A tamilocr_backend.workers.celery_app worker --loglevel=INFO --concurrency=2
-    environment:
-      TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@db:5432/tamilocr
-      TAMILOCR_REDIS_URL: redis://redis:6379/0
-      TAMILOCR_CELERY_BROKER_URL: redis://redis:6379/1
-      TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://redis:6379/2
-      TAMILOCR_SECRET_KEY: dev-secret-key-do-not-use-in-production
-      TAMILOCR_DEBUG: "true"
-    volumes:
-      - ./src:/app/src
-      - ./data:/app/data
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    restart: unless-stopped
-
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: tamilocr
-      POSTGRES_PASSWORD: tamilocr
-      POSTGRES_DB: tamilocr
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tamilocr"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
-  flower:
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-    command: celery -A tamilocr_backend.workers.celery_app flower --port=5555 --loglevel=INFO
-    ports:
-      - "${TAMILOCR_FLOWER_PORT:-5555}:5555"
-    environment:
-      TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@db:5432/tamilocr
-      TAMILOCR_REDIS_URL: redis://redis:6379/0
-      TAMILOCR_CELERY_BROKER_URL: redis://redis:6379/1
-      TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://redis:6379/2
-    depends_on:
-      redis:
-        condition: service_started
-    restart: unless-stopped
-
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    hostname: redis
+    restart: unless-stopped
+    networks:
+      - tamilocr
     volumes:
       - redis_data:/data
     healthcheck:
@@ -92,8 +29,131 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 10s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: "${TAMILOCR_REDIS_MEMORY_LIMIT:-256M}"
+          cpus: "${TAMILOCR_REDIS_CPU_LIMIT:-0.5}"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tamilocr-api:latest
+    hostname: api
+    ports:
+      - "${TAMILOCR_API_PORT:-8000}:8000"
+    environment:
+      <<: *shared-env
+      TAMILOCR_DEBUG: "${TAMILOCR_DEBUG:-false}"
+      TAMILOCR_API_WORKERS: "${TAMILOCR_API_WORKERS:-4}"
+      TAMILOCR_API_CORS_ORIGINS: "${TAMILOCR_API_CORS_ORIGINS}"
+      TAMILOCR_STORAGE_BACKEND: "${TAMILOCR_STORAGE_BACKEND:-local}"
+      TAMILOCR_STORAGE_LOCAL_PATH: "${TAMILOCR_STORAGE_LOCAL_PATH:-/app/data/storage}"
+    volumes:
+      - app_data:/app/data
     restart: unless-stopped
+    networks:
+      - tamilocr
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/v1/live"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    init: true
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: "${TAMILOCR_API_MEMORY_LIMIT:-1G}"
+          cpus: "${TAMILOCR_API_CPU_LIMIT:-1.0}"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tamilocr-worker:latest
+    hostname: worker
+    command: celery -A tamilocr_backend.workers.celery_app worker --loglevel=${TAMILOCR_LOG_LEVEL:-INFO} --concurrency=${TAMILOCR_CELERY_WORKER_CONCURRENCY:-2}
+    environment:
+      <<: *shared-env
+      TAMILOCR_CELERY_WORKER_CONCURRENCY: "${TAMILOCR_CELERY_WORKER_CONCURRENCY:-2}"
+    volumes:
+      - app_data:/app/data
+    restart: unless-stopped
+    networks:
+      - tamilocr
+    depends_on:
+      redis:
+        condition: service_healthy
+    init: true
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: "${TAMILOCR_WORKER_MEMORY_LIMIT:-2G}"
+          cpus: "${TAMILOCR_WORKER_CPU_LIMIT:-2.0}"
+
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tamilocr-beat:latest
+    hostname: beat
+    command: celery -A tamilocr_backend.workers.celery_app beat --loglevel=${TAMILOCR_LOG_LEVEL:-INFO}
+    environment:
+      <<: *shared-env
+      TAMILOCR_CELERY_BEAT_KNOWLEDGE_SYNC_INTERVAL: "${TAMILOCR_CELERY_BEAT_KNOWLEDGE_SYNC_INTERVAL:-3600}"
+      TAMILOCR_CELERY_BEAT_ANALYTICS_AGGREGATE_INTERVAL: "${TAMILOCR_CELERY_BEAT_ANALYTICS_AGGREGATE_INTERVAL:-86400}"
+    volumes:
+      - app_data:/app/data
+    restart: unless-stopped
+    networks:
+      - tamilocr
+    depends_on:
+      redis:
+        condition: service_healthy
+    init: true
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: "${TAMILOCR_BEAT_MEMORY_LIMIT:-256M}"
+          cpus: "${TAMILOCR_BEAT_CPU_LIMIT:-0.5}"
+
+  # Uncomment for local S3-compatible storage (e.g., Cloudflare R2 development):
+  # minio:
+  #   image: minio/minio:latest
+  #   hostname: minio
+  #   command: server /data --console-address ":9001"
+  #   ports:
+  #     - "${TAMILOCR_MINIO_PORT:-9000}:9000"
+  #     - "${TAMILOCR_MINIO_CONSOLE_PORT:-9001}:9001"
+  #   environment:
+  #     MINIO_ROOT_USER: "${TAMILOCR_MINIO_ROOT_USER:-minioadmin}"
+  #     MINIO_ROOT_PASSWORD: "${TAMILOCR_MINIO_ROOT_PASSWORD:-minioadmin}"
+  #   volumes:
+  #     - minio_data:/data
+  #   restart: unless-stopped
+  #   networks:
+  #     - tamilocr
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+  #     interval: 15s
+  #     timeout: 5s
+  #     retries: 5
+  #   logging: *default-logging
 
 volumes:
-  postgres_data:
+  app_data:
   redis_data:
+
+networks:
+  tamilocr:
+    driver: bridge

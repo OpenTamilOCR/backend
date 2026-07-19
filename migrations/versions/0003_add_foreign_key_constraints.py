@@ -38,13 +38,21 @@ def upgrade() -> None:
 
     # Knowledge
     op.create_foreign_key('fk_knowledge_sources_owner_id', 'knowledge_sources', 'users', ['owner_id'], ['id'])
-    op.create_foreign_key('fk_knowledge_articles_source_id', 'knowledge_articles', 'knowledge_sources', ['source_id'], ['id'])
-    op.create_foreign_key('fk_knowledge_versions_article_id', 'knowledge_versions', 'knowledge_articles', ['article_id'], ['id'])
+    op.create_foreign_key(
+        'fk_knowledge_articles_source_id', 'knowledge_articles', 'knowledge_sources', ['source_id'], ['id']
+    )
+    op.create_foreign_key(
+        'fk_knowledge_versions_article_id', 'knowledge_versions', 'knowledge_articles', ['article_id'], ['id']
+    )
 
     # Content
     op.create_foreign_key('fk_content_documents_author_id', 'content_documents', 'users', ['author_id'], ['id'])
-    op.create_foreign_key('fk_content_versions_document_id', 'content_versions', 'content_documents', ['document_id'], ['id'])
-    op.create_foreign_key('fk_content_categories_parent_id', 'content_categories', 'content_categories', ['parent_id'], ['id'])
+    op.create_foreign_key(
+        'fk_content_versions_document_id', 'content_versions', 'content_documents', ['document_id'], ['id']
+    )
+    op.create_foreign_key(
+        'fk_content_categories_parent_id', 'content_categories', 'content_categories', ['parent_id'], ['id']
+    )
 
     # Benchmarks
     op.create_foreign_key('fk_benchmark_runs_model_id', 'benchmark_runs', 'models', ['model_id'], ['id'])

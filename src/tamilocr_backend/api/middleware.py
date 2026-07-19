@@ -7,10 +7,12 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
+import structlog
 from fastapi import FastAPI, Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
+from tamilocr_backend.api.v1.health import http_request_duration_seconds, http_requests_total
 from tamilocr_backend.config import Settings, get_settings
 from tamilocr_backend.config.constants import AnalyticsEventType
 from tamilocr_backend.domain.entities.analytics import AnalyticsEventEntity
@@ -24,6 +26,7 @@ logger = get_logger(__name__)
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         request_id = request.headers.get('X-Request-ID', generate_id())
+        structlog.contextvars.bind_contextvars(request_id=request_id)
         response = await call_next(request)
         response.headers['X-Request-ID'] = request_id
         return response
@@ -34,13 +37,20 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         start = time.monotonic()
         response = await call_next(request)
         duration = time.monotonic() - start
+        duration_ms = round(duration * 1000, 2)
+        path = str(request.url.path)
+        status_code = response.status_code
 
-        logger.info(
+        http_requests_total.labels(method=request.method, path=path, status=status_code).inc()
+        http_request_duration_seconds.labels(method=request.method, path=path).observe(duration)
+
+        log_method = logger.warning if status_code >= 500 else logger.info
+        log_method(
             'HTTP request',
             method=request.method,
-            path=str(request.url.path),
-            status_code=response.status_code,
-            duration_ms=round(duration * 1000, 2),
+            path=path,
+            status_code=status_code,
+            duration_ms=duration_ms,
             content_length=response.headers.get('content-length'),
         )
         return response
@@ -126,6 +136,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['X-XSS-Protection'] = '0'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response.headers['Content-Security-Policy'] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; font-src 'self'; connect-src 'self'"
+        )
+        response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), interest-cohort=()'
+        response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
         if request.url.scheme == 'https':
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response

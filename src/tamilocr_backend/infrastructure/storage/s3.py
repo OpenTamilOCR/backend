@@ -32,13 +32,16 @@ class S3Storage(StorageBackend):
         if endpoint_url:
             kwargs['endpoint_url'] = endpoint_url
         self.client = session.client(**kwargs)
-        self._ensure_bucket()
+        self._bucket_ready = False
 
-    def _ensure_bucket(self) -> None:
+    async def _ensure_bucket(self) -> None:
+        if self._bucket_ready:
+            return
         try:
             self.client.head_bucket(Bucket=self.bucket)
         except ClientError:
             self.client.create_bucket(Bucket=self.bucket)
+        self._bucket_ready = True
 
     async def _run_sync(self, func, *args, **kwargs):
         """Run a synchronous boto3 call in a thread executor to avoid blocking the event loop."""
@@ -46,6 +49,7 @@ class S3Storage(StorageBackend):
         return await loop.run_in_executor(None, partial(func, *args, **kwargs))
 
     async def store(self, path: str, data: bytes, content_type: str = 'application/octet-stream') -> str:
+        await self._ensure_bucket()
         try:
             await self._run_sync(
                 self.client.put_object, Bucket=self.bucket, Key=path, Body=data, ContentType=content_type

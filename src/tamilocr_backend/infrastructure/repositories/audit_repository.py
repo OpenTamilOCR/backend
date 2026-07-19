@@ -78,8 +78,6 @@ class SQLAuditEntryRepository(SQLBaseRepository[AuditEntryEntity, AuditEntryMode
     async def delete_older_than(self, before: datetime) -> int:
         from sqlalchemy import delete
 
-        result = await self.session.execute(
-            delete(AuditEntryModel).where(AuditEntryModel.created_at < before)
-        )
+        result = await self.session.execute(delete(AuditEntryModel).where(AuditEntryModel.created_at < before))
         await self.session.commit()
         return result.rowcount

@@ -48,3 +48,9 @@ Thumbs.db
 
 # Docker
 .docker/
+
+# Version
+!VERSION
+
+# Trivy
+trivy-results.sarif

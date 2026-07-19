@@ -30,9 +30,7 @@ class SQLAuthorizationService(AuthorizationService):
             OrganizationRole.OWNER: 3,
         }
         if role_hierarchy.get(role, 0) < role_hierarchy.get(min_role, 0):
-            raise ForbiddenError(
-                message=f'Requires organization role: {min_role.value}'
-            )
+            raise ForbiddenError(message=f'Requires organization role: {min_role.value}')
 
     async def get_organization_role(
         self,

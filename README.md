@@ -152,6 +152,35 @@ celery -A tamilocr_backend.workers.celery_app beat --loglevel=INFO
 
 Task queues: `ocr` (OCR processing), `benchmark` (model evaluation).
 
+## CI/CD Status
+
+| Check | Status | Description |
+|---|---|---|
+| **Lint** | :white_check_mark: | ruff format + check, mypy strict |
+| **Test** | :white_check_mark: | pytest with 75% coverage gate, PostgreSQL + Redis |
+| **Docker** | :white_check_mark: | Build validation, compose check, GHCR push on main |
+| **Security** | :white_check_mark: | pip-audit, Trivy container scan, CodeQL, TruffleHog secrets |
+| **Migration** | :white_check_mark: | `alembic check`, upgrade + downgrade test |
+| **Dependabot** | :white_check_mark: | Weekly pip + GitHub Actions updates |
+
+Workflows: `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `.github/workflows/release.yml`
+
+## Release
+
+```bash
+# Bump version
+echo "X.Y.Z" > VERSION
+# Update version in pyproject.toml
+
+# Tag and push
+git add VERSION pyproject.toml CHANGELOG.md
+git commit -m "chore: bump version to X.Y.Z"
+git tag vX.Y.Z
+git push && git push --tags
+```
+
+GitHub Actions builds Docker images and creates a Release automatically.
+
 ## License
 
 Apache-2.0

@@ -58,7 +58,6 @@ def benchmark_task(
             accuracy=100.0,
         )
 
-
         result = BenchmarkResultModel(
             id=generate_id(),
             run_id=run_id,

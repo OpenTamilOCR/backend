@@ -317,11 +317,12 @@ async def get_audit_repo(
 async def get_search_backend(
     session: AsyncSession = Depends(get_db_session),
 ) -> SearchBackend:
-    return create_search_backend(session)
+    return create_search_backend(session, settings=get_settings())
 
 
 def get_event_bus() -> EventBus:
     from tamilocr_backend.infrastructure.event_bus import get_default_bus
+
     return get_default_bus()
 
 

@@ -10,7 +10,7 @@ from celery import Task
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from tamilocr_backend.config import Settings
+from tamilocr_backend.config import get_settings
 from tamilocr_backend.config.constants import JobStatus
 from tamilocr_backend.infrastructure.logging.setup import get_logger
 
@@ -23,9 +23,15 @@ class DatabaseSessionMixin:
 
     def get_session(self) -> Session:
         if self._sync_session_factory is None:
-            settings = Settings()
-            url = settings.database_url.replace('+asyncpg', '').replace('+aiosqlite', '')
-            self.__class__._sync_engine = create_engine(url, echo=False)
+            settings = get_settings()
+            self.__class__._sync_engine = create_engine(
+                settings.database_url_sync,
+                echo=False,
+                pool_size=settings.database_pool_size,
+                max_overflow=settings.database_max_overflow,
+                pool_pre_ping=True,
+                pool_use_lifo=True,
+            )
             self.__class__._sync_session_factory = sessionmaker(bind=self._sync_engine)
         return self._sync_session_factory()
 

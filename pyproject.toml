@@ -28,6 +28,9 @@ dependencies = [
     "opentelemetry-api>=1.29.0",
     "opentelemetry-sdk>=1.29.0",
     "opentelemetry-instrumentation-fastapi>=0.51b0",
+    "opentelemetry-instrumentation-celery>=0.51b0",
+    "opentelemetry-instrumentation-redis>=0.51b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.51b0",
     "opentelemetry-exporter-otlp-proto-grpc>=1.29.0",
     "prometheus-client>=0.21.0",
     "prometheus-fastapi-instrumentator>=7.0.0",
@@ -90,6 +93,27 @@ markers = [
     "unit: Unit tests (fast, no external deps)",
     "integration: Integration tests (require database)",
     "api: API endpoint tests",
+    "slow: Tests that take longer than 10 seconds",
+]
+
+[tool.coverage.run]
+source = ["src"]
+omit = [
+    "src/tamilocr_backend/workers/celery_app.py",
+    "src/tamilocr_backend/main.py",
+    "*/tests/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 70
+sort = "Cover"
+exclude_also = [
+    "def __repr__",
+    "def __str__",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+    "pragma: no cover",
 ]
 
 [build-system]

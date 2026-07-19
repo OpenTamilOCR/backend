@@ -6,9 +6,57 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  TAMILOCR_SECRET_KEY: ci-test-key
+  TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@localhost:5432/tamilocr
+  TAMILOCR_REDIS_URL: redis://localhost:6379/0
+  TAMILOCR_CELERY_BROKER_URL: redis://localhost:6379/1
+  TAMILOCR_CELERY_RESULT_BACKEND_URL: redis://localhost:6379/2
+
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-lint-${{ hashFiles('pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-lint-
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Check formatting with ruff
+        run: ruff format --check .
+
+      - name: Lint with ruff
+        run: ruff check .
+
+      - name: Type check with mypy
+        run: mypy src/
+        continue-on-error: true
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.12', '3.13', '3.14']
+      fail-fast: false
 
     services:
       postgres:
@@ -39,32 +87,83 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: ${{ matrix.python-version }}
 
-      - name: Install system deps
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-test-${{ matrix.python-version }}-${{ hashFiles('pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-test-${{ matrix.python-version }}-
+
+      - name: Install system dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-tam
 
       - name: Install project
-        run: |
-          pip install --upgrade pip
-          pip install -e ".[dev]"
+        run: pip install -e ".[dev]"
 
-      - name: Check formatting
-        run: ruff format --check .
-
-      - name: Check lint
-        run: ruff check .
-
-      - name: Run tests
-        run: python -m pytest tests/ -v --cov=src --cov-report=term-missing
-        env:
-          TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@localhost:5432/tamilocr
-          TAMILOCR_REDIS_URL: redis://localhost:6379/0
-          TAMILOCR_SECRET_KEY: ci-test-key
+      - name: Run tests with coverage
+        run: python -m pytest tests/ -v --cov=src --cov-report=term-missing --cov-fail-under=70
 
       - name: Check migrations
         run: alembic check
-        env:
-          TAMILOCR_DATABASE_URL: postgresql+asyncpg://tamilocr:tamilocr@localhost:5432/tamilocr
+
+      - name: Test migration upgrade and downgrade
+        run: |
+          alembic upgrade head
+          alembic downgrade -1
+          alembic upgrade head
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate docker-compose config
+        run: docker compose config
+
+      - name: Build API image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: tamilocr-api:ci-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push to GHCR (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        if: github.ref == 'refs/heads/main'
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short
+
+      - name: Push images
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

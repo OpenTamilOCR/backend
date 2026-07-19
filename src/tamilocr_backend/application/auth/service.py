@@ -136,6 +136,11 @@ class AuthService:
         if not user.is_active:
             raise AuthenticationError(message='Account is deactivated')
 
+        # Rotate: blacklist the old refresh token before issuing a new one
+        if self._cache:
+            ttl = self._settings.jwt_refresh_expiration_days * 86400
+            await self._cache.set(f'{_BLACKLIST_PREFIX}{refresh_token}', True, ttl=ttl)
+
         access = create_access_token(
             subject=user.id,
             role=user.role,

@@ -3,6 +3,21 @@
 
 from __future__ import annotations
 
+import os
+
+# Must be set before any imports that call Settings() or configure_celery()
+os.environ.setdefault('TAMILOCR_ENVIRONMENT', 'testing')
+os.environ.setdefault('TAMILOCR_DATABASE_URL', 'sqlite+aiosqlite://')
+os.environ.setdefault('TAMILOCR_REDIS_URL', 'redis://localhost:6379/15')
+os.environ.setdefault('TAMILOCR_CELERY_BROKER_URL', 'redis://localhost:6379/15')
+os.environ.setdefault('TAMILOCR_CELERY_RESULT_BACKEND_URL', 'redis://localhost:6379/15')
+os.environ.setdefault('TAMILOCR_SECRET_KEY', 'test-secret-key-not-for-production')
+os.environ.setdefault('TAMILOCR_OTEL_ENABLED', 'false')
+os.environ.setdefault('TAMILOCR_RATE_LIMIT_ENABLED', 'false')
+os.environ.setdefault('TAMILOCR_SEND_USAGE_STATS', 'false')
+os.environ.setdefault('TAMILOCR_OTEL_ENABLED', 'false')
+os.environ.setdefault('TAMILOCR_STORAGE_LOCAL_PATH', '/tmp/tamilocr-test-storage')
+
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 

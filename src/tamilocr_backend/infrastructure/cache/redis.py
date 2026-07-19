@@ -15,7 +15,20 @@ _pool: ConnectionPool | None = None
 
 async def init_redis(settings: Settings) -> None:
     global _pool
-    _pool = ConnectionPool.from_url(settings.redis_url, decode_responses=True)
+    _pool = ConnectionPool.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_timeout=settings.redis_socket_timeout,
+        socket_connect_timeout=settings.redis_socket_connect_timeout,
+        max_connections=settings.redis_max_connections,
+        retry_on_timeout=settings.redis_retry_on_timeout,
+    )
+    # Verify connectivity
+    client = Redis(connection_pool=_pool)
+    try:
+        await client.ping()
+    finally:
+        await client.aclose()
 
 
 async def close_redis() -> None:

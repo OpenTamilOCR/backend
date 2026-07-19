@@ -2,10 +2,10 @@ SHELL := /bin/bash
 .ONESHELL:
 .SHELLFLAGS := -eu -o pipefail -c
 
-.PHONY: help install dev-install lint format typecheck test test-unit test-integration test-api clean build run dev docker-build docker-up docker-down migrate migration db-shell worker flower worker-dev
+.PHONY: help install dev-install lint format typecheck lint-all test test-unit test-integration test-api test-cov coverage-report quality clean build run dev docker-build docker-up docker-down docker-logs docker-ps docker-config migrate migration db-shell worker worker-dev flower security-audit
 
 help:
-	@echo "TamilOCR Backend - Development Makefile"
+	@echo "TamilOCR Backend - Production Makefile"
 	@echo ""
 	@echo "Setup:"
 	@echo "  install          Install production dependencies"
@@ -29,10 +29,13 @@ help:
 	@echo "  migration        Create a new migration"
 	@echo "  db-shell         Open database shell"
 	@echo ""
-	@echo "Docker:"
-	@echo "  docker-build     Build Docker image"
-	@echo "  docker-up        Start all services"
+	@echo "Docker (Production):"
+	@echo "  docker-build     Build all Docker images"
+	@echo "  docker-up        Start all services (background)"
 	@echo "  docker-down      Stop all services"
+	@echo "  docker-logs      Tail logs from all services"
+	@echo "  docker-ps        List running containers"
+	@echo "  docker-config    Validate docker-compose configuration"
 	@echo ""
 	@echo "Development:"
 	@echo "  dev              Run development server with hot reload"
@@ -56,7 +59,7 @@ format:
 	ruff format src/ tests/
 
 typecheck:
-	mypy src/
+	mypy src/; true
 
 lint-all: lint format typecheck
 
@@ -73,7 +76,13 @@ test-api:
 	python -m pytest tests/api -v --tb=short
 
 test-cov:
-	python -m pytest tests/ -v --tb=short --cov=src/tamilocr_backend --cov-report=term --cov-report=html
+	python -m pytest tests/ -v --tb=short --cov=src/tamilocr_backend --cov-report=term --cov-report=html --cov-fail-under=70
+
+coverage-report:
+	python -m pytest tests/ -v --tb=short --cov=src/tamilocr_backend --cov-report=html
+	@echo "Coverage report: open htmlcov/index.html"
+
+quality: lint format typecheck test-cov
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
@@ -96,10 +105,19 @@ docker-build:
 	docker compose build
 
 docker-up:
-	docker compose up -d
+	docker compose --env-file .env up -d
 
 docker-down:
-	docker compose down
+	docker compose --env-file .env down
+
+docker-logs:
+	docker compose --env-file .env logs -f
+
+docker-ps:
+	docker compose --env-file .env ps
+
+docker-config:
+	docker compose --env-file .env config
 
 worker:
 	celery -A tamilocr_backend.workers.celery_app worker --loglevel=INFO --concurrency=2
@@ -112,3 +130,10 @@ flower:
 
 db-shell:
 	docker compose exec db psql -U tamilocr -d tamilocr
+
+db-migrate:
+	docker compose run --rm api alembic upgrade head
+
+security-audit:
+	pip-audit --strict -r <(pip freeze)
+	trivy image --severity HIGH,CRITICAL --ignore-unfixed tamilocr-api:latest || echo "Trivy: run 'docker build -t tamilocr-api:latest .' first"

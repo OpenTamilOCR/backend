@@ -44,5 +44,3 @@ def sanitize_filename(filename: str) -> str:
         name, ext = filename.rsplit('.', 1) if '.' in filename else (filename, '')
         filename = f'{name[:250]}.{ext}'
     return filename
-
-

@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tamilocr_backend.config.constants import Environment, StorageBackend
@@ -17,7 +18,7 @@ class Settings(BaseSettings):
         env_file='.env',
         env_file_encoding='utf-8',
         case_sensitive=False,
-        extra='ignore',
+        extra='forbid',
     )
 
     # Application
@@ -28,24 +29,35 @@ class Settings(BaseSettings):
     log_level: str = Field(default='INFO', alias='TAMILOCR_LOG_LEVEL')
 
     # Database
-    database_url: str = Field(
-        default='postgresql+asyncpg://tamilocr:tamilocr@localhost:5432/tamilocr',
-        alias='TAMILOCR_DATABASE_URL',
-    )
-
-    celery_broker_url: str = Field(default='redis://localhost:6379/1', alias='TAMILOCR_CELERY_BROKER_URL')
+    database_url: str = Field(alias='TAMILOCR_DATABASE_URL')
+    database_pool_size: int = Field(default=20, alias='TAMILOCR_DATABASE_POOL_SIZE')
+    database_max_overflow: int = Field(default=10, alias='TAMILOCR_DATABASE_MAX_OVERFLOW')
+    database_pool_pre_ping: bool = Field(default=True, alias='TAMILOCR_DATABASE_POOL_PRE_PING')
+    database_pool_timeout: int = Field(default=30, alias='TAMILOCR_DATABASE_POOL_TIMEOUT')
+    database_connect_timeout: int = Field(default=10, alias='TAMILOCR_DATABASE_CONNECT_TIMEOUT')
+    database_ssl_mode: str = Field(default='prefer', alias='TAMILOCR_DATABASE_SSL_MODE')
+    database_pool_recycle: int = Field(default=3600, alias='TAMILOCR_DATABASE_POOL_RECYCLE')
 
     # Redis
-    redis_url: str = Field(default='redis://localhost:6379/0', alias='TAMILOCR_REDIS_URL')
+    redis_url: str = Field(alias='TAMILOCR_REDIS_URL')
+    redis_socket_timeout: int = Field(default=5, alias='TAMILOCR_REDIS_SOCKET_TIMEOUT')
+    redis_socket_connect_timeout: int = Field(default=5, alias='TAMILOCR_REDIS_SOCKET_CONNECT_TIMEOUT')
+    redis_max_connections: int = Field(default=50, alias='TAMILOCR_REDIS_MAX_CONNECTIONS')
+    redis_retry_on_timeout: bool = Field(default=True, alias='TAMILOCR_REDIS_RETRY_ON_TIMEOUT')
 
     # Celery
-    celery_broker_url: str = Field(default='redis://localhost:6379/1', alias='TAMILOCR_CELERY_BROKER_URL')
-    celery_result_backend_url: str = Field(
-        default='redis://localhost:6379/2', alias='TAMILOCR_CELERY_RESULT_BACKEND_URL'
+    celery_broker_url: str = Field(alias='TAMILOCR_CELERY_BROKER_URL')
+    celery_result_backend_url: str = Field(alias='TAMILOCR_CELERY_RESULT_BACKEND_URL')
+    celery_worker_concurrency: int = Field(default=2, alias='TAMILOCR_CELERY_WORKER_CONCURRENCY')
+    celery_task_soft_time_limit: int = Field(default=600, alias='TAMILOCR_CELERY_TASK_SOFT_TIME_LIMIT')
+    celery_task_time_limit: int = Field(default=900, alias='TAMILOCR_CELERY_TASK_TIME_LIMIT')
+    celery_beat_knowledge_sync_interval: int = Field(default=3600, alias='TAMILOCR_CELERY_BEAT_KNOWLEDGE_SYNC_INTERVAL')
+    celery_beat_analytics_aggregate_interval: int = Field(
+        default=86400, alias='TAMILOCR_CELERY_BEAT_ANALYTICS_AGGREGATE_INTERVAL'
     )
 
     # Security
-    secret_key: str = Field(default='change-me', alias='TAMILOCR_SECRET_KEY')
+    secret_key: str = Field(alias='TAMILOCR_SECRET_KEY')
     jwt_algorithm: str = Field(default='HS256', alias='TAMILOCR_JWT_ALGORITHM')
     jwt_expiration_minutes: int = Field(default=60, alias='TAMILOCR_JWT_EXPIRATION_MINUTES')
     jwt_refresh_expiration_days: int = Field(default=30, alias='TAMILOCR_JWT_REFRESH_EXPIRATION_DAYS')
@@ -82,6 +94,8 @@ class Settings(BaseSettings):
     ocr_engine: str = Field(default='tesseract', alias='TAMILOCR_OCR_ENGINE')
     ocr_tesseract_path: str = Field(default='/usr/bin/tesseract', alias='TAMILOCR_OCR_TESSERACT_PATH')
     ocr_max_image_pixels: int = Field(default=10_000_000, alias='TAMILOCR_OCR_MAX_IMAGE_PIXELS')
+    ocr_temp_directory: str = Field(default='/tmp/ocr', alias='TAMILOCR_OCR_TEMP_DIRECTORY')
+    ocr_language: str = Field(default='tam', alias='TAMILOCR_OCR_LANGUAGE')
 
     # Integrations
     github_token: str | None = Field(default=None, alias='TAMILOCR_GITHUB_TOKEN')
@@ -90,6 +104,9 @@ class Settings(BaseSettings):
     # Search
     search_backend: str = Field(default='postgres', alias='TAMILOCR_SEARCH_BACKEND')
 
+    # Metrics / Monitoring
+    metrics_endpoint: str = Field(default='/v1/metrics', alias='TAMILOCR_METRICS_ENDPOINT')
+
     @field_validator('log_level')
     @classmethod
     def validate_log_level(cls, v: str) -> str:
@@ -97,6 +114,17 @@ class Settings(BaseSettings):
         if v.upper() not in allowed:
             raise ValueError(f'Invalid log level: {v}. Must be one of {allowed}')
         return v.upper()
+
+    @model_validator(mode='after')
+    def validate_production(self) -> Settings:
+        if self.environment == Environment.PRODUCTION:
+            if self.secret_key in ('change-me', 'dev-secret-key-do-not-use-in-production', ''):
+                raise ValueError('TAMILOCR_SECRET_KEY must be set to a strong secret in production environment')
+            if '*' in self.api_cors_origins:
+                raise ValueError('TAMILOCR_API_CORS_ORIGINS cannot contain wildcard "*" in production environment')
+            if self.debug:
+                raise ValueError('TAMILOCR_DEBUG cannot be true in production environment')
+        return self
 
     @property
     def is_development(self) -> bool:
@@ -113,6 +141,14 @@ class Settings(BaseSettings):
     @property
     def storage_local_path_resolved(self) -> Path:
         return Path(self.storage_local_path).resolve()
+
+    @property
+    def database_url_sync(self) -> str:
+        parsed = urlparse(self.database_url)
+        scheme = parsed.scheme
+        if '+' in scheme:
+            scheme = scheme.split('+')[0]
+        return urlunparse(parsed._replace(scheme=scheme))
 
 
 def get_settings() -> Settings:

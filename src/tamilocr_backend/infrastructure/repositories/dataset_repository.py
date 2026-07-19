@@ -114,9 +114,7 @@ class SQLAnnotationRepository(SQLBaseRepository[AnnotationEntity, AnnotationMode
     async def list_by_dataset(self, dataset_id: str) -> list[AnnotationEntity]:
         from sqlalchemy import select
 
-        result = await self.session.execute(
-            select(AnnotationModel).where(AnnotationModel.dataset_id == dataset_id)
-        )
+        result = await self.session.execute(select(AnnotationModel).where(AnnotationModel.dataset_id == dataset_id))
         return [self._from_model(m) for m in result.scalars().all()]
 
     def _from_model(self, model: AnnotationModel) -> AnnotationEntity:

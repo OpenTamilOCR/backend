@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TypeVar
 
 from pydantic import BaseModel, Field
@@ -13,7 +13,7 @@ T = TypeVar('T')
 
 class MetaSchema(BaseModel):
     request_id: str = ''
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class PaginationSchema(BaseModel):
@@ -51,3 +51,7 @@ class HealthSchema(BaseModel):
     uptime_seconds: float = 0.0
     database: str = 'unknown'
     redis: str = 'unknown'
+    storage: str = 'unknown'
+    celery_worker: str = 'unknown'
+    celery_beat: str = 'unknown'
+    search: str = 'unknown'

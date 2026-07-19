@@ -1,0 +1,55 @@
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment
+.env*
+*.key
+*.pem
+
+# Tests
+tests/
+htmlcov/
+coverage/
+
+# Documentation
+docs/
+README.md
+LICENSE
+
+# Docker
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# CI
+.github/
+.pre-commit-config.yaml
+
+# Other
+Makefile
+scripts/
+data/
+*.log
+.DS_Store
+Thumbs.db
