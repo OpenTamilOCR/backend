@@ -140,7 +140,7 @@ jobs:
 
       - name: Build and push to GHCR (main only)
         if: github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
