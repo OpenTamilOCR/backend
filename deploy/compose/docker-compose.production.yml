@@ -1,0 +1,71 @@
+# =============================================================================
+# TamilOCR Backend - Production Docker Compose Override
+# =============================================================================
+# Usage:
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.production.yml up -d
+#
+# This override file customizes the base docker-compose.yml for production
+# deployments on DigitalOcean (external PostgreSQL via Supabase, no port
+# exposure to internet, restricted resource limits, Caddy reverse proxy).
+# =============================================================================
+
+version: "3.8"
+
+services:
+  # ---------------------------------------------------------------------------
+  # Caddy Reverse Proxy
+  # ---------------------------------------------------------------------------
+  # Exposes ports 80 and 443 to the internet. The API, worker, and beat
+  # services remain on the internal tamilocr network and are not exposed.
+  caddy:
+    image: caddy:2-alpine
+    hostname: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile.production:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - tamilocr
+    depends_on:
+      api:
+        condition: service_healthy
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ---------------------------------------------------------------------------
+  # API - Production Overrides
+  # ---------------------------------------------------------------------------
+  api:
+    ports: []
+    environment:
+      # No wildcard CORS in production
+      TAMILOCR_API_CORS_ORIGINS: "${TAMILOCR_API_CORS_ORIGINS}"
+      # Production SSL mode
+      TAMILOCR_DATABASE_SSL_MODE: "require"
+    # Remove exposed ports - Caddy handles public access
+
+  # ---------------------------------------------------------------------------
+  # Worker - Production Overrides
+  # ---------------------------------------------------------------------------
+  worker:
+    environment:
+      TAMILOCR_DATABASE_SSL_MODE: "require"
+
+  # ---------------------------------------------------------------------------
+  # Beat - Production Overrides
+  # ---------------------------------------------------------------------------
+  beat:
+    environment:
+      TAMILOCR_DATABASE_SSL_MODE: "require"
+
+volumes:
+  caddy_data:
+  caddy_config:
