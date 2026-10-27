@@ -84,6 +84,6 @@ jobs:
           fetch-depth: 0
 
       - name: TruffleHog secret detection
-        uses: trufflesecurity/trufflehog@v3.82.11
+        uses: trufflesecurity/trufflehog@v3.95.9
         with:
           extra_args: --only-verified --results=verified,unknown
